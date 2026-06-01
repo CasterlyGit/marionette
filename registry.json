@@ -1,0 +1,3918 @@
+{
+  "generated": "build_registry.py",
+  "segments": [
+    {
+      "id": "ai-brain",
+      "title": "AI Brain",
+      "blurb": "the self-tuning layer wrapping every Claude session",
+      "system_names": [
+        "shed",
+        "claude-surface"
+      ]
+    },
+    {
+      "id": "token-economy",
+      "title": "Token Economy",
+      "blurb": "quota rings, burn-rate, when to stop spending",
+      "system_names": [
+        "claude-meter",
+        "token-watch"
+      ]
+    },
+    {
+      "id": "ambient",
+      "title": "Ambient Intelligence",
+      "blurb": "email-triggered autonomous agents",
+      "system_names": [
+        "seeings",
+        "workflow-watcher",
+        "shed-inspector",
+        "twitter-bookmarks"
+      ]
+    },
+    {
+      "id": "voice",
+      "title": "Voice & Gesture",
+      "blurb": "the real-time interaction plane",
+      "system_names": [
+        "curby-jarvis",
+        "laptop-dictation",
+        "ollama"
+      ]
+    },
+    {
+      "id": "desktop",
+      "title": "Desktop Surface",
+      "blurb": "everything on screen that is not a window",
+      "system_names": [
+        "vk-theme",
+        "vibewall",
+        "wallpaper-rotate",
+        "ubersicht-autostart",
+        "fix-display",
+        "fix-macbook-display"
+      ]
+    },
+    {
+      "id": "fleet",
+      "title": "Project Fleet",
+      "blurb": "apps that ship rather than run forever",
+      "system_names": [
+        "project-fleet"
+      ]
+    },
+    {
+      "id": "plumbing",
+      "title": "Infra Plumbing",
+      "blurb": "keepalives whose silent failure breaks other segments",
+      "system_names": [
+        "speaker-keepalive",
+        "claude-tty-keepalive"
+      ]
+    }
+  ],
+  "systems": [
+    {
+      "name": "shed",
+      "display": "shed \u2014 Claude Code meta layer",
+      "kind": "meta",
+      "root": "/Users/casterly/Documents/Dev/shed",
+      "purpose": "Silent hook layer that injects the 2-3 most relevant memory files before every Claude Code prompt, learns permission patterns, detects corrections, and self-tunes thresholds \u2014 all locally, no LLM in the hot path.",
+      "self_evolution": "The learn\u2192run\u2192grade\u2192graduate loop: shed learn runs a recurring task end-to-end against a claude -p subagent up to max_iters times, converges on the cheapest path (cost_eps + turns_eps over a sliding window), validates once on a held-out input, then proposes a SKILL.md to ~/.shed/proposals/. The user approves in shed brief; accepted skills land live in ~/.claude/skills/. Passive loops also evolve the system: L1 quality loop re-ranks memories by citation rate (exponential decay, 30d half-life); L3 permit learning proposes new permissions.allow entries after N approvals of the same tool-call pattern; L5 threshold tuning adjusts per-kind confidence thresholds using the 75th percentile of recent accepts (clamped \u00b10.1 per pass). The compact-guard self-tunes its own soft/strong token+turn thresholds via guard-thresholds.json, drifting up or down based on session-end data.",
+      "config_file": "/Users/casterly/.shed/config.toml",
+      "settings": [
+        {
+          "key": "auto_apply",
+          "type": "bool",
+          "current": "false",
+          "description": "Auto-apply accepted proposals without prompting in shed brief. Keep false \u2014 every proposal goes through manual review.",
+          "danger": "high",
+          "options": [
+            "true",
+            "false"
+          ],
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "categories",
+          "type": "list",
+          "current": "coding-preferences, tool-choices, workflow, project-facts",
+          "description": "Allowlisted categories that can become proposals. Corrections outside these are dropped silently.",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "embedding_model",
+          "type": "string",
+          "current": "BAAI/bge-small-en-v1.5",
+          "description": "ONNX model used to embed queries and memories. Changing requires shed init to rebuild the index.",
+          "danger": "high",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "inject.enabled",
+          "type": "bool",
+          "current": "true",
+          "description": "Master switch for the UserPromptSubmit injection hook.",
+          "danger": "medium",
+          "options": [
+            "true",
+            "false"
+          ],
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "inject.top_k",
+          "type": "int",
+          "current": "3",
+          "description": "Maximum number of memory files injected per prompt. SHED_MAX_INJECT env var can cap this lower for heavy sessions.",
+          "danger": "low",
+          "min": "1",
+          "max": "10",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "inject.min_score",
+          "type": "float",
+          "current": "0.45",
+          "description": "Minimum combined score (cosine + quality) for a memory to be injected. Default in code is 0.25; this install raised it to 0.45.",
+          "danger": "medium",
+          "min": "0.0",
+          "max": "1.0",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "inject.timeout_ms",
+          "type": "int",
+          "current": "2000",
+          "description": "Hard wall-clock timeout for the inject hook. Shell wrapper also enforces 2s independently. Fail-open on timeout.",
+          "danger": "medium",
+          "min": "500",
+          "max": "5000",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "inject.max_chars_per_memory",
+          "type": "int",
+          "current": "600",
+          "description": "Truncation limit per injected memory file. Code default is 1200; this install uses 600 to save context.",
+          "danger": "low",
+          "min": "200",
+          "max": "4000",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "inject.quality_weight",
+          "type": "float",
+          "current": "0.3",
+          "description": "Weight of the L1 citation track-record score vs cosine similarity in final ranking. 0.0 = pure semantic, 1.0 = pure track record.",
+          "danger": "low",
+          "min": "0.0",
+          "max": "1.0",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "inject.quality_decay_days",
+          "type": "float",
+          "current": "30.0",
+          "description": "Half-life in days for the exponential decay applied to quality events (injected/cited). Longer = more historical memory.",
+          "danger": "low",
+          "min": "7.0",
+          "max": "180.0",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "observe.enabled",
+          "type": "bool",
+          "current": "true",
+          "description": "Whether the Stop hook runs correction detection and queues proposals.",
+          "danger": "medium",
+          "options": [
+            "true",
+            "false"
+          ],
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "observe.use_haiku_judge",
+          "type": "bool",
+          "current": "false",
+          "description": "Use claude-haiku-4-5 to classify ambiguous corrections. Off by default to keep cost zero.",
+          "danger": "high",
+          "options": [
+            "true",
+            "false"
+          ],
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "observe.haiku_model",
+          "type": "string",
+          "current": "claude-haiku-4-5",
+          "description": "Model used when use_haiku_judge is true. Only relevant if haiku judge is enabled.",
+          "danger": "high",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "observe.min_confidence",
+          "type": "float",
+          "current": "0.0",
+          "description": "Drop correction signals below this confidence. 0.0 keeps all signals (L5 self-tuning raises this over time from accept/reject feedback).",
+          "danger": "medium",
+          "min": "0.0",
+          "max": "1.0",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "observe.max_correction_chars",
+          "type": "int",
+          "current": "4000",
+          "description": "Pasted blobs (tweets, logs, transcripts) longer than this are never treated as corrections.",
+          "danger": "low",
+          "min": "500",
+          "max": "20000",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "evolve.enabled",
+          "type": "bool",
+          "current": "true",
+          "description": "Whether shed evolve (cold-memory archiving + near-duplicate detection) runs when invoked. Does not auto-fire.",
+          "danger": "medium",
+          "options": [
+            "true",
+            "false"
+          ],
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "evolve.cold_days",
+          "type": "int",
+          "current": "90",
+          "description": "Memories not injected in this many days are candidates for archival on shed evolve.",
+          "danger": "medium",
+          "min": "30",
+          "max": "365",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "evolve.duplicate_threshold",
+          "type": "float",
+          "current": "0.92",
+          "description": "Cosine similarity above which two memories are flagged as near-duplicates for proposed merge.",
+          "danger": "medium",
+          "min": "0.80",
+          "max": "0.99",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "privacy.redact",
+          "type": "bool",
+          "current": "true",
+          "description": "Run PII redactor (emails, phones, SSNs, card numbers, API key patterns) before writing any proposal.",
+          "danger": "high",
+          "options": [
+            "true",
+            "false"
+          ],
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "privacy.email_whitelist_domains",
+          "type": "list",
+          "current": "anthropic.com, gmail.com",
+          "description": "Email domains that are NOT redacted. Emails from any other domain are stripped before proposal writes.",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "sync.enabled",
+          "type": "bool",
+          "current": "false",
+          "description": "Push/pull shed state to a private git remote. Off by default \u2014 opt-in only.",
+          "danger": "high",
+          "options": [
+            "true",
+            "false"
+          ],
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "sync.remote",
+          "type": "string",
+          "current": "git@github.com:CasterlyGit/shed-state-private.git",
+          "description": "Git remote for shed state sync. Only used when sync.enabled is true.",
+          "danger": "high",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": true,
+          "origin": "live:config.toml"
+        },
+        {
+          "key": "permits.enabled",
+          "type": "bool",
+          "current": "true",
+          "description": "Whether the L3 permission-pattern learning loop is active (PreToolUse observation + proposals).",
+          "danger": "medium",
+          "options": [
+            "true",
+            "false"
+          ],
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "permits.threshold",
+          "type": "int",
+          "current": "3",
+          "description": "Number of observed approvals of the same tool-call pattern before a permit proposal is generated.",
+          "danger": "medium",
+          "min": "1",
+          "max": "20",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "permits.extra_blocklist",
+          "type": "list",
+          "current": "[]",
+          "description": "User-defined additional patterns that are never proposed as permits, on top of the hardcoded blocklist.",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "learn.enabled",
+          "type": "bool",
+          "current": "false",
+          "description": "Gate for shed learn (active procedure-learning). Off by default \u2014 spends real tokens, only runs on explicit invocation.",
+          "danger": "high",
+          "options": [
+            "true",
+            "false"
+          ],
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "learn.max_iters",
+          "type": "int",
+          "current": "4",
+          "description": "Maximum iterations the learn loop will run before graduating the best attempt regardless of convergence.",
+          "danger": "high",
+          "min": "1",
+          "max": "10",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "learn.converge_cost_eps",
+          "type": "float",
+          "current": "0.05",
+          "description": "Relative cost change threshold for convergence detection (5% = iterations are stable enough).",
+          "danger": "medium",
+          "min": "0.01",
+          "max": "0.30",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "learn.converge_turns_eps",
+          "type": "float",
+          "current": "0.05",
+          "description": "Relative turn-count change threshold for convergence detection, paired with converge_cost_eps.",
+          "danger": "medium",
+          "min": "0.01",
+          "max": "0.30",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "learn.converge_window",
+          "type": "int",
+          "current": "2",
+          "description": "Number of consecutive stable iteration pairs required to declare convergence.",
+          "danger": "medium",
+          "min": "1",
+          "max": "5",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "learn.iter_timeout_s",
+          "type": "int",
+          "current": "600",
+          "description": "Per-iteration wall-clock cap in seconds before the claude -p subagent runner is killed.",
+          "danger": "high",
+          "min": "60",
+          "max": "3600",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "learn.validate_gate",
+          "type": "bool",
+          "current": "true",
+          "description": "After convergence, run the task once more on a held-out input. Only graduate if it passes. Converged != correct.",
+          "danger": "high",
+          "options": [
+            "true",
+            "false"
+          ],
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "learn.max_skill_chars",
+          "type": "int",
+          "current": "5200",
+          "description": "Cap on graduated SKILL.md body size in characters. ~920 tokens at 4 chars/token. Bloat above this is rejected.",
+          "danger": "medium",
+          "min": "1000",
+          "max": "20000",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "learn.retire_margin",
+          "type": "float",
+          "current": "0.05",
+          "description": "If a baseline (without-skill) run scores within this fraction of a skill-using run, retire the skill as no longer earning its keep.",
+          "danger": "medium",
+          "min": "0.01",
+          "max": "0.20",
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "statusline.enabled",
+          "type": "bool",
+          "current": "false",
+          "description": "Opt-in: render the shed statusline indicator [shed:\u25cf\u25cf\u25cb\u25cb] into ~/.claude/settings.json. Intrusive \u2014 off by default.",
+          "danger": "medium",
+          "options": [
+            "true",
+            "false"
+          ],
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "statusline.refresh_on_stop",
+          "type": "bool",
+          "current": "true",
+          "description": "Refresh statusline cache file at every Stop hook (after each Claude response).",
+          "danger": "low",
+          "options": [
+            "true",
+            "false"
+          ],
+          "file": "/Users/casterly/.shed/config.toml",
+          "editable": false,
+          "origin": "default (not in config.toml)"
+        },
+        {
+          "key": "guard.soft_tokens",
+          "type": "int",
+          "current": "45000",
+          "description": "Token count at which compact-guard emits a soft nudge. Self-tunes based on session history.",
+          "danger": "medium",
+          "min": "10000",
+          "max": "200000",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "guard.strong_tokens",
+          "type": "int",
+          "current": "60000",
+          "description": "Token count at which compact-guard emits a strong push and blocks until user responds.",
+          "danger": "high",
+          "min": "20000",
+          "max": "300000",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "guard.soft_turns",
+          "type": "int",
+          "current": "7",
+          "description": "Turn count threshold for the soft compact-guard nudge.",
+          "danger": "medium",
+          "min": "5",
+          "max": "60",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "guard.strong_turns",
+          "type": "int",
+          "current": "10",
+          "description": "Turn count threshold for the strong compact-guard push.",
+          "danger": "high",
+          "min": "5",
+          "max": "80",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "thresholds.MIN_THRESHOLD",
+          "type": "float",
+          "current": "0.5",
+          "description": "Hardcoded floor for L5 self-tuned per-kind confidence thresholds. Cannot go below this regardless of feedback.",
+          "danger": "medium",
+          "min": "0.0",
+          "max": "0.9",
+          "file": "/Users/casterly/Documents/Dev/shed/src/shed/thresholds.py",
+          "editable": false,
+          "origin": "read-only (thresholds.py)"
+        },
+        {
+          "key": "thresholds.MAX_THRESHOLD",
+          "type": "float",
+          "current": "0.95",
+          "description": "Hardcoded ceiling for L5 self-tuned per-kind confidence thresholds.",
+          "danger": "medium",
+          "min": "0.5",
+          "max": "1.0",
+          "file": "/Users/casterly/Documents/Dev/shed/src/shed/thresholds.py",
+          "editable": false,
+          "origin": "read-only (thresholds.py)"
+        },
+        {
+          "key": "thresholds.RECENT_N",
+          "type": "int",
+          "current": "20",
+          "description": "Number of recent accept/reject events used to compute the 75th-percentile tuned threshold per kind.",
+          "danger": "low",
+          "min": "5",
+          "max": "100",
+          "file": "/Users/casterly/Documents/Dev/shed/src/shed/thresholds.py",
+          "editable": false,
+          "origin": "read-only (thresholds.py)"
+        }
+      ],
+      "actions": [
+        {
+          "id": "status",
+          "label": "Show status",
+          "command": "/Users/casterly/.local/share/uv/tools/shed/bin/python -m shed status",
+          "danger": "low",
+          "description": "Show current mode, pending proposal count, and global disabled flag"
+        },
+        {
+          "id": "stats",
+          "label": "Injection stats",
+          "command": "/Users/casterly/.local/share/uv/tools/shed/bin/python -m shed stats",
+          "danger": "low",
+          "description": "Show injection hit rate, proposal accept/reject ratio, top 5 injected memories (last 7 days)"
+        },
+        {
+          "id": "brief",
+          "label": "Walk proposals",
+          "command": "/Users/casterly/.local/share/uv/tools/shed/bin/python -m shed brief",
+          "danger": "medium",
+          "description": "Interactive TUI to accept/reject/edit the 22 pending proposals"
+        },
+        {
+          "id": "evolve",
+          "label": "GC memories",
+          "command": "/Users/casterly/.local/share/uv/tools/shed/bin/python -m shed evolve",
+          "danger": "medium",
+          "description": "Archive cold memories (>90d), flag near-duplicates, generate permit proposals"
+        },
+        {
+          "id": "doctor",
+          "label": "Health check",
+          "command": "/Users/casterly/.local/share/uv/tools/shed/bin/python -m shed doctor",
+          "danger": "low",
+          "description": "Verify hooks are wired, index exists, config is valid"
+        },
+        {
+          "id": "tail-log",
+          "label": "Tail hook log",
+          "command": "tail -40 /Users/casterly/.shed/log/shed.log",
+          "danger": "low",
+          "description": "Stream live hook output (inject, reflect, observe errors)"
+        },
+        {
+          "id": "open-config",
+          "label": "Open config",
+          "command": "open /Users/casterly/.shed/config.toml",
+          "danger": "low",
+          "description": "Open config.toml in the default editor"
+        },
+        {
+          "id": "mode-private",
+          "label": "Private mode",
+          "command": "/Users/casterly/.local/share/uv/tools/shed/bin/python -m shed mode private",
+          "danger": "medium",
+          "description": "Disable all logging, proposals, and injection for current session"
+        },
+        {
+          "id": "mode-auto",
+          "label": "Auto mode (normal)",
+          "command": "/Users/casterly/.local/share/uv/tools/shed/bin/python -m shed mode auto",
+          "danger": "medium",
+          "description": "Restore normal operating mode after private mode"
+        },
+        {
+          "id": "disable-global",
+          "label": "Kill switch (disable all)",
+          "command": "touch /Users/casterly/.shed/disabled",
+          "danger": "high",
+          "description": "Instantly disable all shed hooks by creating the disabled flag file"
+        },
+        {
+          "id": "enable-global",
+          "label": "Re-enable (remove kill switch)",
+          "command": "rm -f /Users/casterly/.shed/disabled",
+          "danger": "high",
+          "description": "Remove the global disabled flag and re-enable all shed hooks"
+        },
+        {
+          "id": "permit-list",
+          "label": "Permit patterns",
+          "command": "/Users/casterly/.local/share/uv/tools/shed/bin/python -m shed permit list",
+          "danger": "low",
+          "description": "Show top tool-call patterns shed has observed being approved"
+        },
+        {
+          "id": "permit-suggest",
+          "label": "Permit suggestions",
+          "command": "/Users/casterly/.local/share/uv/tools/shed/bin/python -m shed permit suggest",
+          "danger": "low",
+          "description": "Show what permits would be proposed at the current threshold"
+        },
+        {
+          "id": "dash",
+          "label": "Memory dashboard",
+          "command": "/Users/casterly/.local/share/uv/tools/shed/bin/python -m shed dash",
+          "danger": "low",
+          "description": "Hot/warm/cold memory breakdown + recent injection history"
+        },
+        {
+          "id": "thresholds-tune",
+          "label": "Tune thresholds",
+          "command": "/Users/casterly/.local/share/uv/tools/shed/bin/python -m shed thresholds tune",
+          "danger": "medium",
+          "description": "Recompute L5 per-kind confidence thresholds from accept/reject feedback log"
+        },
+        {
+          "id": "why",
+          "label": "Test injection",
+          "command": "/Users/casterly/.local/share/uv/tools/shed/bin/python -m shed why 'how should I run tests?'",
+          "danger": "low",
+          "description": "Preview which memories would be injected for a given prompt text"
+        }
+      ],
+      "logs": [
+        "/Users/casterly/.shed/log/shed.log",
+        "/Users/casterly/.shed/state/injections.jsonl",
+        "/Users/casterly/.shed/state/quality.jsonl",
+        "/Users/casterly/.shed/state/corrections.jsonl",
+        "/Users/casterly/.shed/state/stats.jsonl",
+        "/Users/casterly/.shed/state/permits-pending.jsonl",
+        "/Users/casterly/.shed/state/permits-approved.jsonl",
+        "/Users/casterly/.shed/state/threshold-feedback.jsonl",
+        "/Users/casterly/.shed/state/compactions.jsonl",
+        "/Users/casterly/.shed/CHANGELOG.md"
+      ],
+      "state_files": [
+        "/Users/casterly/.shed/config.toml \u2014 all user-tunable settings (TOML/pydantic)",
+        "/Users/casterly/.shed/allowlist.toml \u2014 category allowlist for proposals",
+        "/Users/casterly/.shed/state/guard-thresholds.json \u2014 self-tuned compact-guard token/turn thresholds",
+        "/Users/casterly/.shed/state/thresholds.json \u2014 L5 per-kind confidence thresholds (absent = using config defaults)",
+        "/Users/casterly/.shed/state/statusline.txt \u2014 cached statusline string [shed:\u25cf\u25cf\u25cb\u25cb]",
+        "/Users/casterly/.shed/state/pending-inject.md \u2014 carry-forward inject block for heavy sessions",
+        "/Users/casterly/.shed/mode \u2014 current mode file (auto/explore/private)",
+        "/Users/casterly/.shed/disabled \u2014 global kill switch (touch to disable, rm to re-enable)",
+        "/Users/casterly/.shed/proposals/ \u2014 22 pending proposal .md files (lesson + permit-* types)",
+        "/Users/casterly/.shed/index/ \u2014 FAISS embedding index for memory retrieval",
+        "/Users/casterly/.shed/archive/ \u2014 cold memories archived by shed evolve",
+        "/Users/casterly/.shed/runs/ \u2014 per-shed-learn run scratch dirs (strategy.md, trace.jsonl)"
+      ],
+      "status_signal": "Check for the global kill switch first: test -f /Users/casterly/.shed/disabled. If absent, read the statusline cache: cat /Users/casterly/.shed/state/statusline.txt \u2014 a non-empty string like [shed:\u25cf\u25cf\u25cb\u25cb] means hooks fired recently (Stop hook refreshes it). For a live liveness check, inspect the mtime of /Users/casterly/.shed/log/shed.log \u2014 if modified within the last 300s, hooks are active. To confirm the hooks are wired: grep -q inject.sh /Users/casterly/.claude/settings.json returns 0 if registered.",
+      "notes": "The config.toml in the live ~/.shed install is missing several sections that exist as defaults in code (permits, learn, statusline sections are not written to disk, so code defaults apply). The guard-thresholds.json is the primary self-evolving file \u2014 it stores session_history and threshold_drift_history that drive the compact-guard's self-tuning. Currently 22 pending proposals in ~/.shed/proposals/ are awaiting shed brief review. Injection hit rate is 27.3% (below the healthy 30-60% range suggested in the README), which means shed evolve + brief walkthrough would help. L5 thresholds.json does not exist yet \u2014 tuning hasn't fired because there are 0 accepted proposals so far."
+    },
+    {
+      "name": "claude-surface",
+      "display": "Claude Code Control Surface",
+      "kind": "claude-surface",
+      "root": "/Users/casterly/.claude",
+      "purpose": "Claude Code CLI configuration surface with self-learning hooks that tune compact/handoff thresholds and inject per-session context automatically.",
+      "self_evolution": "shed's update-guard-thresholds.py (called by handoff-writer.sh on every Stop) ratchets soft_tokens, strong_tokens, soft_turns, strong_turns, and pending_inject_tokens up or down based on observed session heaviness. guard-thresholds.json accumulates session_history and threshold_drift_history; compact-guard.sh reads those live values (not hardcoded numbers) on every prompt submit. precompact.sh (PreCompact hook via shed.selfcompact.on_precompact) rewrites the Compact Instructions block in CLAUDE.md based on the live transcript's active task before each compaction.",
+      "settings": [
+        {
+          "key": "model",
+          "type": "enum",
+          "options": [
+            "claude-opus-4-5",
+            "claude-sonnet-4-5",
+            "claude-haiku-4-5"
+          ],
+          "current": "claude-sonnet-4-6",
+          "description": "Default model for all Claude Code sessions",
+          "danger": "medium",
+          "file": "/Users/casterly/.claude/settings.json",
+          "editable": false,
+          "origin": "default (not in settings.json)"
+        },
+        {
+          "key": "effortLevel",
+          "type": "enum",
+          "options": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "current": "medium",
+          "description": "Reasoning effort level (maps to extended thinking budget)",
+          "danger": "medium",
+          "file": "/Users/casterly/.claude/settings.json",
+          "editable": true,
+          "origin": "live:settings.json"
+        },
+        {
+          "key": "defaultMode",
+          "type": "enum",
+          "options": [
+            "bypassPermissions",
+            "default",
+            "acceptEdits"
+          ],
+          "current": "bypassPermissions",
+          "description": "Permission mode \u2014 bypassPermissions skips all tool-use confirmation prompts",
+          "danger": "high",
+          "file": "/Users/casterly/.claude/settings.json",
+          "editable": true,
+          "origin": "live:settings.json"
+        },
+        {
+          "key": "skipDangerousModePermissionPrompt",
+          "type": "bool",
+          "current": "true",
+          "description": "Suppresses the dangerous-mode startup warning on bypassPermissions",
+          "danger": "medium",
+          "file": "/Users/casterly/.claude/settings.json",
+          "editable": true,
+          "origin": "live:settings.json"
+        },
+        {
+          "key": "skillListingMaxDescChars",
+          "type": "int",
+          "current": "100",
+          "min": "20",
+          "max": "300",
+          "description": "Max chars shown per skill description in /skills listing",
+          "danger": "low",
+          "file": "/Users/casterly/.claude/settings.json",
+          "editable": true,
+          "origin": "live:settings.json"
+        },
+        {
+          "key": "statusLine.refreshInterval",
+          "type": "int",
+          "current": "30",
+          "min": "5",
+          "max": "120",
+          "description": "Seconds between statusline refreshes (runs capture-rate-limits.sh)",
+          "danger": "low",
+          "file": "/Users/casterly/.claude/settings.json",
+          "editable": true,
+          "origin": "live:settings.json"
+        },
+        {
+          "key": "compactCustomInstructions",
+          "type": "string",
+          "current": "Preserve: every file path touched, every decision made, all TODO/task items, function/class names changed, error messages and their resolutions, PR/issue numbers, user preferences stated. Drop: raw tool output verbatim, full file contents already committed, resolved error stack traces, npm/pip install logs, git object progress lines.",
+          "description": "Instructions fed to the compaction summarizer \u2014 controls what survives /compact",
+          "danger": "high",
+          "file": "/Users/casterly/.claude/settings.json",
+          "editable": true,
+          "origin": "live:settings.json"
+        },
+        {
+          "key": "guard_thresholds.soft_tokens",
+          "type": "int",
+          "current": "45000",
+          "min": "20000",
+          "max": "150000",
+          "description": "Soft compact-guard threshold (tokens): emits a nudge systemMessage; auto-learned each session",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "guard_thresholds.strong_tokens",
+          "type": "int",
+          "current": "60000",
+          "min": "30000",
+          "max": "180000",
+          "description": "Strong compact-guard threshold (tokens): emits a STOP systemMessage + handoff ID; auto-learned",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "guard_thresholds.soft_turns",
+          "type": "int",
+          "current": "7",
+          "min": "3",
+          "max": "60",
+          "description": "Soft compact-guard threshold (turn count); fires whichever of turns/tokens is hit first",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "guard_thresholds.strong_turns",
+          "type": "int",
+          "current": "10",
+          "min": "5",
+          "max": "80",
+          "description": "Strong compact-guard threshold (turn count); fires whichever of turns/tokens is hit first",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "guard_thresholds.pending_inject_tokens",
+          "type": "int",
+          "current": "45000",
+          "min": "20000",
+          "max": "150000",
+          "description": "Sessions ending above this threshold get a pending-inject.md written for next-session auto-context",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "guard_thresholds.learn_grow_rate",
+          "type": "float",
+          "current": "1.1146",
+          "min": "1.0",
+          "max": "1.5",
+          "description": "Multiplier applied to thresholds when session was light (grow headroom)",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "guard_thresholds.learn_shrink_rate",
+          "type": "float",
+          "current": "0.89441",
+          "min": "0.5",
+          "max": "1.0",
+          "description": "Multiplier applied to thresholds when session was heavy (tighten guard)",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "guard_thresholds.early_turns_cap",
+          "type": "int",
+          "current": "3",
+          "min": "1",
+          "max": "10",
+          "description": "Turns below this count are treated as trivial and excluded from threshold learning",
+          "danger": "low",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "guard_thresholds.inject_budget_heavy",
+          "type": "int",
+          "current": "1",
+          "min": "1",
+          "max": "5",
+          "description": "Max context blocks injected by inject.sh when session token state is heavy",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "guard_thresholds.inject_budget_default",
+          "type": "int",
+          "current": "2",
+          "min": "1",
+          "max": "5",
+          "description": "Default max context blocks injected by inject.sh per prompt",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/state/guard-thresholds.json",
+          "editable": false,
+          "origin": "default (not in guard-thresholds.json)"
+        },
+        {
+          "key": "constitution_lint.BUDGET_BYTES",
+          "type": "int",
+          "current": "12000",
+          "min": "5000",
+          "max": "30000",
+          "description": "Max CLAUDE.md byte size before constitution-lint.sh emits an over-budget warning",
+          "danger": "low",
+          "file": "/Users/casterly/.claude/scripts/constitution-lint.sh",
+          "editable": false,
+          "origin": "read-only (constitution-lint.sh)"
+        },
+        {
+          "key": "claudeignore_guard.large_file_kb",
+          "type": "int",
+          "current": "15",
+          "min": "5",
+          "max": "100",
+          "description": "Files larger than this (KB) are blocked from full Read calls without offset+limit",
+          "danger": "medium",
+          "file": "/Users/casterly/.claude/scripts/claudeignore-guard.sh",
+          "editable": false,
+          "origin": "read-only (claudeignore-guard.sh)"
+        },
+        {
+          "key": "token_warn.warn_interval_turns",
+          "type": "int",
+          "current": "5",
+          "min": "1",
+          "max": "20",
+          "description": "token-warn.sh only re-fires the soft warning every N turns (reduces noise)",
+          "danger": "low",
+          "file": "/Users/casterly/.claude/scripts/token-warn.sh",
+          "editable": false,
+          "origin": "read-only (token-warn.sh)"
+        },
+        {
+          "key": "capture_rate_limits.stale_threshold_pct",
+          "type": "float",
+          "current": "0.5",
+          "min": "0.0",
+          "max": "5.0",
+          "description": "Rate-limit writes are rejected if incoming 5h% is more than this much below stored value (stale-echo guard)",
+          "danger": "low",
+          "file": "/Users/casterly/.claude/scripts/capture-rate-limits.sh",
+          "editable": false,
+          "origin": "read-only (capture-rate-limits.sh)"
+        },
+        {
+          "key": "compact_guard.quota_scale_tight_pct",
+          "type": "int",
+          "current": "70",
+          "min": "50",
+          "max": "100",
+          "description": "When 5h quota used% >= this, compact-guard multiplies token thresholds by 0.70 (fire sooner)",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/hooks/compact-guard.sh",
+          "editable": false,
+          "origin": "read-only (compact-guard.sh)"
+        },
+        {
+          "key": "compact_guard.quota_scale_relaxed_pct",
+          "type": "int",
+          "current": "30",
+          "min": "10",
+          "max": "50",
+          "description": "When 5h quota used% < this, compact-guard multiplies token thresholds by 1.15 (relax guard)",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/hooks/compact-guard.sh",
+          "editable": false,
+          "origin": "read-only (compact-guard.sh)"
+        },
+        {
+          "key": "compact_guard.rate_limit_freshness_s",
+          "type": "int",
+          "current": "300",
+          "min": "30",
+          "max": "600",
+          "description": "Seconds before a captured rate-limits.json reading is considered stale for compact-guard",
+          "danger": "low",
+          "file": "/Users/casterly/.shed/hooks/compact-guard.sh",
+          "editable": false,
+          "origin": "read-only (compact-guard.sh)"
+        },
+        {
+          "key": "handoff_writer.cleanup_days",
+          "type": "int",
+          "current": "3",
+          "min": "1",
+          "max": "14",
+          "description": "Unconsumed handoff docs older than this many days are auto-deleted on Stop",
+          "danger": "low",
+          "file": "/Users/casterly/.shed/hooks/handoff-writer.sh",
+          "editable": false,
+          "origin": "read-only (handoff-writer.sh)"
+        },
+        {
+          "key": "permit_observe.timeout_s",
+          "type": "float",
+          "current": "1.0",
+          "min": "0.5",
+          "max": "3.0",
+          "description": "Hard timeout (seconds) for permit_observe.sh \u2014 PreToolUse blocks execution so must be fast",
+          "danger": "high",
+          "file": "/Users/casterly/.shed/hooks/permit_observe.sh",
+          "editable": false,
+          "origin": "read-only (permit_observe.sh)"
+        },
+        {
+          "key": "inject.timeout_s",
+          "type": "float",
+          "current": "2.0",
+          "min": "0.5",
+          "max": "5.0",
+          "description": "Hard timeout for inject.sh context retrieval; fail-open on expiry",
+          "danger": "medium",
+          "file": "/Users/casterly/.shed/hooks/inject.sh",
+          "editable": false,
+          "origin": "read-only (inject.sh)"
+        },
+        {
+          "key": "precompact.timeout_s",
+          "type": "float",
+          "current": "3.0",
+          "min": "1.0",
+          "max": "5.0",
+          "description": "Hard timeout for precompact.sh CLAUDE.md rewrite; always exit 0 (never blocks compaction)",
+          "danger": "low",
+          "file": "/Users/casterly/.shed/hooks/precompact.sh",
+          "editable": false,
+          "origin": "read-only (precompact.sh)"
+        },
+        {
+          "key": "skillOverrides.anthropic-skills:consolidate-memory",
+          "type": "enum",
+          "options": [
+            "on",
+            "off",
+            "user-invocable-only"
+          ],
+          "current": "user-invocable-only",
+          "description": "Whether shed can auto-invoke the consolidate-memory skill",
+          "danger": "medium",
+          "file": "/Users/casterly/.claude/settings.json",
+          "editable": true,
+          "origin": "live:settings.json"
+        }
+      ],
+      "actions": [
+        {
+          "id": "tail-shed-log",
+          "label": "Tail shed log",
+          "command": "tail -40 /Users/casterly/.shed/log/shed.log",
+          "danger": "low"
+        },
+        {
+          "id": "show-rate-limits",
+          "label": "Show live rate limits",
+          "command": "cat /Users/casterly/.claude/state/rate-limits.json | jq '{five_hour: .rate_limits.five_hour.used_percentage, ctx_pct: .context_window.used_percentage, model: .model, captured_at: .captured_at}'",
+          "danger": "low"
+        },
+        {
+          "id": "show-guard-thresholds",
+          "label": "Show compact-guard thresholds",
+          "command": "cat /Users/casterly/.shed/state/guard-thresholds.json | jq '{soft_tokens,strong_tokens,soft_turns,strong_turns,pending_inject_tokens,learn_grow_rate,learn_shrink_rate}'",
+          "danger": "low"
+        },
+        {
+          "id": "show-pending-handoff",
+          "label": "Show pending-inject handoff",
+          "command": "cat /Users/casterly/.shed/state/pending-inject.md 2>/dev/null || echo 'No pending inject'",
+          "danger": "low"
+        },
+        {
+          "id": "list-handoffs",
+          "label": "List unconsumed handoff docs",
+          "command": "ls -lt /Users/casterly/.claude/state/handoff-shed-ho-*.md /Users/casterly/.claude/state/handoff-hf_*.md 2>/dev/null | head -10",
+          "danger": "low"
+        },
+        {
+          "id": "show-constitution-lint",
+          "label": "Run constitution lint report",
+          "command": "/Users/casterly/.claude/scripts/constitution-lint.sh --report",
+          "danger": "low"
+        },
+        {
+          "id": "show-session-stats",
+          "label": "Show threshold drift history",
+          "command": "cat /Users/casterly/.shed/state/guard-thresholds.json | jq '{threshold_drift_history, session_history: (.session_history | last(5))}'",
+          "danger": "low"
+        },
+        {
+          "id": "edit-guard-thresholds",
+          "label": "Open guard-thresholds.json in editor",
+          "command": "open -e /Users/casterly/.shed/state/guard-thresholds.json",
+          "danger": "medium"
+        },
+        {
+          "id": "edit-settings",
+          "label": "Open settings.json in editor",
+          "command": "open -e /Users/casterly/.claude/settings.json",
+          "danger": "high"
+        },
+        {
+          "id": "show-claude-md-size",
+          "label": "Show CLAUDE.md size and byte count",
+          "command": "wc -c /Users/casterly/.claude/CLAUDE.md && wc -l /Users/casterly/.claude/CLAUDE.md",
+          "danger": "low"
+        },
+        {
+          "id": "show-injections",
+          "label": "Show recent injections log",
+          "command": "tail -20 /Users/casterly/.shed/state/injections.jsonl 2>/dev/null | jq -r '[.ts,.snippet_id,.score] | @tsv' 2>/dev/null || echo 'empty'",
+          "danger": "low"
+        },
+        {
+          "id": "show-corrections",
+          "label": "Show recent corrections log",
+          "command": "tail -10 /Users/casterly/.shed/state/corrections.jsonl 2>/dev/null | jq -r '.' || echo 'empty'",
+          "danger": "low"
+        },
+        {
+          "id": "show-compactions",
+          "label": "Show compaction events log",
+          "command": "cat /Users/casterly/.shed/state/compactions.jsonl 2>/dev/null | jq -r '[.ts, .active_task] | @tsv' || echo 'empty'",
+          "danger": "low"
+        },
+        {
+          "id": "show-memory-count",
+          "label": "Count memory files",
+          "command": "ls /Users/casterly/.claude/projects/-Users-casterly/memory/ | wc -l",
+          "danger": "low"
+        },
+        {
+          "id": "dedup-claude-md",
+          "label": "Dedup CLAUDE.md repeated phrases",
+          "command": "python3 /Users/casterly/.claude/scripts/dedup-claude-md.py",
+          "danger": "medium",
+          "description": "Removes duplicate inline phrases from CLAUDE.md"
+        }
+      ],
+      "status_signal": "Check /Users/casterly/.claude/state/rate-limits.json: if captured_at is within 60s and .rate_limits is non-null, the surface is live. Fallback: check mtime of /Users/casterly/.shed/log/shed.log \u2014 if modified within 300s, a session is active. No launchd daemon; Claude Code itself is the process.",
+      "state_files": [
+        "/Users/casterly/.shed/state/guard-thresholds.json \u2014 learned compact/handoff trigger thresholds",
+        "/Users/casterly/.shed/state/pending-inject.md \u2014 handoff doc auto-loaded into next session after /clear",
+        "/Users/casterly/.shed/state/injections.jsonl \u2014 per-turn context injection log",
+        "/Users/casterly/.shed/state/corrections.jsonl \u2014 user correction detection events",
+        "/Users/casterly/.shed/state/compactions.jsonl \u2014 compaction event log with active task",
+        "/Users/casterly/.shed/state/permits-approved.jsonl \u2014 learned approved tool patterns",
+        "/Users/casterly/.shed/state/permits-pending.jsonl \u2014 pending tool-use observations (PreToolUse)",
+        "/Users/casterly/.shed/state/quality.jsonl \u2014 session quality scores",
+        "/Users/casterly/.shed/state/stats.jsonl \u2014 per-session usage stats",
+        "/Users/casterly/.shed/state/threshold-feedback.jsonl \u2014 feedback signals driving threshold drift",
+        "/Users/casterly/.shed/log/shed.log \u2014 all hook stderr output",
+        "/Users/casterly/.claude/state/rate-limits.json \u2014 latest shared rate-limit snapshot",
+        "/Users/casterly/.claude/state/rate-limits-<SID>.json \u2014 per-session rate-limit snapshot",
+        "/Users/casterly/.claude/state/last-statusline.json \u2014 raw last statusline payload",
+        "/Users/casterly/.claude/projects/-Users-casterly/memory/ \u2014 43 long-term memory markdown files",
+        "/tmp/shed-tokens-<SID> \u2014 running token count for current session",
+        "/tmp/shed-turns-<SID> \u2014 running turn count for current session"
+      ],
+      "logs": [
+        "/Users/casterly/.shed/log/shed.log",
+        "/Users/casterly/.claude/state/evolution-log.jsonl",
+        "/Users/casterly/.claude/state/evolve.log"
+      ],
+      "notes": "Hook pipeline summary:\n- SessionStart: brief.sh (shed pending proposals summary) + constitution-lint.sh (CLAUDE.md size/dupe check, warns if >12000 bytes or any phrase repeated >2x)\n- UserPromptSubmit: compact-guard.sh (turn+token gate, quota-scaled, emits systemMessage + [COMPACT-GUARD:] directive) + inject.sh (shed retrieves relevant context blocks, 2s timeout)\n- PreToolUse: permit_observe.sh (1s timeout, observe-only, logs to permits-pending.jsonl) + claudeignore-guard.sh (blocks lockfile reads, files >15KB without offset/limit, and known wasteful patterns)\n- PostToolUse: observe.sh (cross-references PreToolUse to record permit approvals) + filter-tool-output.sh (lossless noise removal from Bash/TaskOutput/WebFetch outputs via filter-noise.py, skips outputs <1000 chars)\n- PreCompact: precompact.sh (rewrites CLAUDE.md Compact Instructions block with live active task via shed.selfcompact, 3s timeout, always exit 0)\n- Stop: handoff-writer.sh (generates shed-ho-<hex> handoff doc, writes pending-inject.md if tokens > pending_inject_tokens, calls update-guard-thresholds.py to ratchet thresholds, cleans handoffs >3 days old) + token-warn.sh (emits tiered systemMessage warnings using same learned thresholds) + reflect.sh (parses transcript for citations + correction detection via shed.reflect) + log-session-stats.sh (calls usage-ledger.py --stop to record real usage)\n\nSkills (13 total in ~/.claude/skills/): bookmark-lookup, casterly-ship, curby-dispatch, diagnose-before-read, dsa-tutor, project-anchor, skill-creator, token-economy, token-gate, verify-ui-real-app, vk-restart, window-safety, zero-manual-steps. All are auto-triggered by description match; none are explicitly off.\n\nskillOverrides in settings.json disable several anthropic built-in skills (pdf, pptx, docx, xlsx, skill-creator, setup-cowork) and gate others as user-invocable-only (consolidate-memory, automate, board-setup, hub, onboard, label-sync, epic, fresh, update-config, etc.)."
+    },
+    {
+      "name": "claude-meter",
+      "display": "claude-meter",
+      "kind": "daemon",
+      "root": "",
+      "purpose": "Menu-bar live meter of your 5-hour and weekly token quotas with burn-rate.",
+      "self_evolution": "none",
+      "config_file": "",
+      "launchd": {
+        "label": "com.casterly.claude-meter",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.claude-meter.plist",
+        "schedule": "RunAtLoad + KeepAlive",
+        "status_cmd": "launchctl list | grep com.casterly.claude-meter"
+      },
+      "launchd_installed": true,
+      "logs": [
+        "/tmp/claude-meter.log"
+      ],
+      "state_files": [],
+      "status_signal": "launchctl list | grep com.casterly.claude-meter",
+      "settings": [],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Load daemon",
+          "command": "launchctl load ~/Library/LaunchAgents/com.casterly.claude-meter.plist",
+          "danger": "low",
+          "description": "Start claude-meter."
+        },
+        {
+          "id": "stop",
+          "label": "Unload daemon",
+          "command": "launchctl unload ~/Library/LaunchAgents/com.casterly.claude-meter.plist",
+          "danger": "low",
+          "description": "Stop claude-meter."
+        },
+        {
+          "id": "tail",
+          "label": "Tail log",
+          "command": "tail -40 /tmp/claude-meter.log",
+          "danger": "low",
+          "description": "Recent output."
+        }
+      ]
+    },
+    {
+      "name": "token-watch",
+      "display": "token-watch",
+      "kind": "daemon",
+      "root": "/Users/casterly/.claude/scripts",
+      "purpose": "Every 15 min, reads your token burn and fires soft/hard 5-hour-window warnings; self-tunes its own notify thresholds from your accept/ignore feedback.",
+      "self_evolution": "Adjusts notify_five_soft_pct over time based on whether prior warnings were heeded \u2014 a closed feedback loop written back to watch-config.json.",
+      "config_file": "/Users/casterly/.claude/state/watch-config.json",
+      "launchd": {
+        "label": "com.casterly.token-watch",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.token-watch.plist",
+        "schedule": "every 900s",
+        "status_cmd": "launchctl list | grep com.casterly.token-watch"
+      },
+      "launchd_installed": true,
+      "logs": [
+        "/Users/casterly/.claude/state/token-watch.log",
+        "/Users/casterly/.claude/state/token-watch.err"
+      ],
+      "state_files": [
+        "/Users/casterly/.claude/state/watch-config.json (self-tuned thresholds)"
+      ],
+      "status_signal": "launchctl list | grep com.casterly.token-watch",
+      "settings": [
+        {
+          "key": "lookback_days",
+          "file": "/Users/casterly/.claude/state/watch-config.json",
+          "type": "int",
+          "current": "7",
+          "description": "Days of history used for burn-rate math.",
+          "danger": "low",
+          "min": "1",
+          "max": "30",
+          "editable": true,
+          "origin": "live:watch-config.json"
+        },
+        {
+          "key": "notify_five_soft_pct",
+          "file": "/Users/casterly/.claude/state/watch-config.json",
+          "type": "float",
+          "current": "75.0",
+          "description": "5-hour-window % that triggers a soft warning (self-tuned).",
+          "danger": "medium",
+          "min": "0",
+          "max": "100",
+          "editable": true,
+          "origin": "live:watch-config.json"
+        },
+        {
+          "key": "notify_five_hard_pct",
+          "file": "/Users/casterly/.claude/state/watch-config.json",
+          "type": "float",
+          "current": "90.0",
+          "description": "5-hour-window % that triggers a hard warning.",
+          "danger": "medium",
+          "min": "0",
+          "max": "100",
+          "editable": true,
+          "origin": "live:watch-config.json"
+        },
+        {
+          "key": "verdict_down_pct",
+          "file": "/Users/casterly/.claude/state/watch-config.json",
+          "type": "float",
+          "current": "-25.0",
+          "description": "Burn-rate drop % that earns a 'cooling down' verdict.",
+          "danger": "low",
+          "min": "-100",
+          "max": "0",
+          "editable": true,
+          "origin": "live:watch-config.json"
+        },
+        {
+          "key": "verdict_up_pct",
+          "file": "/Users/casterly/.claude/state/watch-config.json",
+          "type": "float",
+          "current": "20.0",
+          "description": "Burn-rate rise % that earns a 'heating up' verdict.",
+          "danger": "low",
+          "min": "0",
+          "max": "100",
+          "editable": true,
+          "origin": "live:watch-config.json"
+        },
+        {
+          "key": "opus_share_threshold",
+          "file": "/Users/casterly/.claude/state/watch-config.json",
+          "type": "float",
+          "current": "0.5",
+          "description": "Opus share of spend above which to warn.",
+          "danger": "low",
+          "min": "0",
+          "max": "1",
+          "editable": true,
+          "origin": "live:watch-config.json"
+        },
+        {
+          "key": "throttle_five_soft_hours",
+          "file": "/Users/casterly/.claude/state/watch-config.json",
+          "type": "float",
+          "current": "6.0",
+          "description": "Min hours between soft warnings.",
+          "danger": "low",
+          "min": "0",
+          "max": "24",
+          "editable": true,
+          "origin": "live:watch-config.json"
+        },
+        {
+          "key": "throttle_five_hard_hours",
+          "file": "/Users/casterly/.claude/state/watch-config.json",
+          "type": "float",
+          "current": "2.0",
+          "description": "Min hours between hard warnings.",
+          "danger": "low",
+          "min": "0",
+          "max": "24",
+          "editable": true,
+          "origin": "live:watch-config.json"
+        }
+      ],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Load daemon",
+          "command": "launchctl load ~/Library/LaunchAgents/com.casterly.token-watch.plist",
+          "danger": "low",
+          "description": "Start token-watch."
+        },
+        {
+          "id": "stop",
+          "label": "Unload daemon",
+          "command": "launchctl unload ~/Library/LaunchAgents/com.casterly.token-watch.plist",
+          "danger": "medium",
+          "description": "Stop burn-rate warnings."
+        },
+        {
+          "id": "tail",
+          "label": "Tail log",
+          "command": "tail -40 ~/.claude/state/token-watch.log",
+          "danger": "low",
+          "description": "Recent token-watch output."
+        }
+      ]
+    },
+    {
+      "name": "seeings",
+      "display": "seeings \u2014 email \u2192 Claude \u2192 HTML pipeline",
+      "kind": "daemon",
+      "root": "/Users/casterly/Library/Application Support/seeings-watcher",
+      "purpose": "Polls Gmail every 90 seconds for emails with a configurable subject prefix, generates a single-file interactive HTML piece via the Claude CLI, saves it to an output directory, regenerates a gallery page, and fires a macOS notification.",
+      "self_evolution": "none",
+      "settings": [
+        {
+          "key": "SEEINGS_MODEL",
+          "type": "string",
+          "current": "claude-sonnet-4-6",
+          "description": "Claude model used for HTML generation via the claude CLI",
+          "danger": "high",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist (EnvironmentVariables block) or watch.py line 38",
+          "editable": false,
+          "origin": "read-only (com.casterly.seeings-watcher.plist (EnvironmentVariables block) or watch.py line 38)"
+        },
+        {
+          "key": "SEEINGS_TIMEOUT",
+          "type": "int",
+          "current": "600",
+          "description": "subprocess.run timeout (seconds) for the claude CLI call; kills generation if exceeded",
+          "danger": "medium",
+          "min": "30",
+          "max": "3600",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist (EnvironmentVariables block) or watch.py line 39",
+          "editable": false,
+          "origin": "read-only (com.casterly.seeings-watcher.plist (EnvironmentVariables block) or watch.py line 39)"
+        },
+        {
+          "key": "StartInterval (plist)",
+          "type": "int",
+          "current": "90",
+          "description": "How often launchd re-runs watch.py in seconds; controls Gmail poll frequency",
+          "danger": "medium",
+          "min": "30",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.seeings-watcher.plist)"
+        },
+        {
+          "key": "SEEINGS_SUBJECT",
+          "type": "string",
+          "current": "idea",
+          "description": "Email subject prefix that triggers processing (case-insensitive, regex word-boundary match)",
+          "danger": "medium",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist (EnvironmentVariables block) or watch.py line 32",
+          "editable": false,
+          "origin": "read-only (com.casterly.seeings-watcher.plist (EnvironmentVariables block) or watch.py line 32)"
+        },
+        {
+          "key": "SEEINGS_GMAIL_USER",
+          "type": "string",
+          "current": "tarunsp23@gmail.com",
+          "description": "Gmail address used for IMAP login",
+          "danger": "high",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist (EnvironmentVariables block) or watch.py line 30",
+          "editable": false,
+          "origin": "read-only (com.casterly.seeings-watcher.plist (EnvironmentVariables block) or watch.py line 30)"
+        },
+        {
+          "key": "SEEINGS_ALLOWED_FROM",
+          "type": "string",
+          "current": "tarunsp23@gmail.com",
+          "description": "Only process emails from this sender address; defaults to SEEINGS_GMAIL_USER",
+          "danger": "medium",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist (EnvironmentVariables block) or watch.py line 31",
+          "editable": false,
+          "origin": "read-only (com.casterly.seeings-watcher.plist (EnvironmentVariables block) or watch.py line 31)"
+        },
+        {
+          "key": "SEEINGS_OUTPUT_DIR",
+          "type": "string",
+          "current": "/Users/casterly/Library/Application Support/seeings",
+          "description": "Directory where generated <slug>/index.html files and the gallery index.html land",
+          "danger": "medium",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist (EnvironmentVariables block, currently set) or watch.py line 34",
+          "editable": false,
+          "origin": "read-only (com.casterly.seeings-watcher.plist (EnvironmentVariables block, currently set) or watch.py line 34)"
+        },
+        {
+          "key": "SEEINGS_LOG_FILE",
+          "type": "string",
+          "current": "/Users/casterly/Library/Logs/seeings-watcher.log",
+          "description": "Path for the watcher's append-only log; also used as launchd StandardOutPath/StandardErrorPath",
+          "danger": "low",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist or watch.py line 37",
+          "editable": false,
+          "origin": "read-only (com.casterly.seeings-watcher.plist or watch.py line 37)"
+        },
+        {
+          "key": "SEEINGS_KEYCHAIN_SVC",
+          "type": "string",
+          "current": "seeings-watcher-gmail",
+          "description": "macOS Keychain service name where the Gmail app-password is stored (env var name only; value is in Keychain)",
+          "danger": "high",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist (EnvironmentVariables block) or watch.py line 33",
+          "editable": false,
+          "origin": "read-only (com.casterly.seeings-watcher.plist (EnvironmentVariables block) or watch.py line 33)"
+        },
+        {
+          "key": "prompt.txt",
+          "type": "string",
+          "current": "(custom \u2014 42-line cinematic HTML generation prompt)",
+          "description": "System prompt fed to the claude CLI for every generation; controls output style, constraints, and scene mechanics",
+          "danger": "high",
+          "file": "/Users/casterly/Library/Application Support/seeings-watcher/prompt.txt",
+          "editable": false,
+          "origin": "read-only (prompt.txt)"
+        },
+        {
+          "key": "gallery_auto_refresh_ms",
+          "type": "int",
+          "current": "30000",
+          "description": "Gallery index.html reloads itself every N ms via setTimeout (hardcoded in GALLERY_TEMPLATE, watch.py line 394)",
+          "danger": "low",
+          "file": "/Users/casterly/Library/Application Support/seeings-watcher/watch.py line 394",
+          "editable": false,
+          "origin": "read-only (watch.py line 394)"
+        }
+      ],
+      "actions": [
+        {
+          "id": "status",
+          "label": "Check launchd status",
+          "command": "launchctl list | grep com.casterly.seeings-watcher",
+          "danger": "low",
+          "description": "Shows PID (or - if not running) and last exit code for both seeings launchd jobs"
+        },
+        {
+          "id": "tail-log",
+          "label": "Tail live log",
+          "command": "tail -40 /Users/casterly/Library/Logs/seeings-watcher.log",
+          "danger": "low",
+          "description": "Stream the watcher's append-only log in real time"
+        },
+        {
+          "id": "stop",
+          "label": "Stop daemon",
+          "command": "launchctl unload /Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist",
+          "danger": "medium",
+          "description": "Unload the launchd job; stops polling until reloaded"
+        },
+        {
+          "id": "start",
+          "label": "Start daemon",
+          "command": "launchctl load /Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist",
+          "danger": "medium",
+          "description": "Load (and start) the launchd job"
+        },
+        {
+          "id": "restart",
+          "label": "Restart daemon",
+          "command": "launchctl unload /Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist && launchctl load /Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist",
+          "danger": "medium",
+          "description": "Full unload + reload cycle; picks up plist changes"
+        },
+        {
+          "id": "manual-tick",
+          "label": "Run one poll tick manually",
+          "command": "/usr/bin/python3 \"/Users/casterly/Library/Application Support/seeings-watcher/watch.py\"",
+          "danger": "high",
+          "description": "Runs a real IMAP poll + generation cycle immediately (may spend Claude credits)"
+        },
+        {
+          "id": "test-generate",
+          "label": "Generate from seed (bypass email)",
+          "command": "/usr/bin/python3 \"/Users/casterly/Library/Application Support/seeings-watcher/watch.py\" --test \"your seed text here\"",
+          "danger": "high",
+          "description": "Bypasses Gmail, generates HTML from a literal seed string (spends Claude credits)"
+        },
+        {
+          "id": "rebuild-gallery",
+          "label": "Rebuild gallery only",
+          "command": "/usr/bin/python3 \"/Users/casterly/Library/Application Support/seeings-watcher/watch.py\" --gallery",
+          "danger": "low",
+          "description": "Regenerates /Users/casterly/Library/Application Support/seeings/index.html from existing folders; no Claude call"
+        },
+        {
+          "id": "open-gallery",
+          "label": "Open gallery in browser",
+          "command": "open \"/Users/casterly/Library/Application Support/seeings/index.html\"",
+          "danger": "low",
+          "description": "Opens the gallery page showing all generated pieces"
+        },
+        {
+          "id": "open-plist",
+          "label": "Open plist config",
+          "command": "open -e /Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist",
+          "danger": "low",
+          "description": "Open the launchd plist in TextEdit for editing"
+        },
+        {
+          "id": "open-prompt",
+          "label": "Edit generation prompt",
+          "command": "open -e \"/Users/casterly/Library/Application Support/seeings-watcher/prompt.txt\"",
+          "danger": "medium",
+          "description": "Edit the system prompt that controls Claude's output style for all future generations"
+        }
+      ],
+      "status_signal": "launchctl list | grep com.casterly.seeings-watcher \u2014 job is UP if PID column is a number (not -); last exit code 0 = clean last tick. Secondary: check mtime of /Users/casterly/Library/Logs/seeings-watcher.log \u2014 if older than 3 minutes the job may have stalled despite launchd reporting it loaded.",
+      "launchd": {
+        "label": "com.casterly.seeings-watcher",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist",
+        "schedule": "StartInterval=90s (every 90 seconds, RunAtLoad=true)",
+        "status_cmd": "launchctl list | grep com.casterly.seeings-watcher"
+      },
+      "state_files": [
+        "/Users/casterly/Library/Application Support/seeings-watcher/watch.py \u2014 main watcher script",
+        "/Users/casterly/Library/Application Support/seeings-watcher/prompt.txt \u2014 active Claude system prompt",
+        "/Users/casterly/Library/Application Support/seeings/_processing.json \u2014 transient sentinel written while Claude is running; deleted on completion",
+        "/Users/casterly/Library/Application Support/seeings/index.html \u2014 generated gallery page",
+        "/Users/casterly/Library/Logs/seeings-watcher.log \u2014 append-only daemon log (stdout+stderr)",
+        "/tmp/seeings-watcher.lock \u2014 flock-based lock file preventing concurrent ticks"
+      ],
+      "logs": [
+        "/Users/casterly/Library/Logs/seeings-watcher.log"
+      ],
+      "notes": "Only one launchd job is currently installed: com.casterly.seeings-watcher (com.tarun.seeings.plist does not exist). The plist sets SEEINGS_OUTPUT_DIR to /Users/casterly/Library/Application Support/seeings (overriding the watch.py default of ~/Documents/Dev/seeings). Keychain credential: service=seeings-watcher-gmail, account=tarunsp23@gmail.com \u2014 password value is never in any file. The claude CLI is invoked headless (claude -p) using the user's Claude Code subscription; no ANTHROPIC_API_KEY env var is used.",
+      "config_file": "/Users/casterly/Library/LaunchAgents/com.casterly.seeings-watcher.plist",
+      "launchd_installed": true
+    },
+    {
+      "name": "workflow-watcher",
+      "display": "workflow-watcher \u2014 Email-triggered autonomous claude -p builds",
+      "kind": "daemon",
+      "root": "/Users/casterly/Library/Application Support/workflow-watcher",
+      "purpose": "Polls Gmail every 120 s for emails with subject starting \"workflow\"; for each match, launches a fully-autonomous claude -p session (Opus, xhigh effort, bypassPermissions) that builds a whole project in a git workspace, then emails a summary back.",
+      "self_evolution": "On each run the system prompt instructs Claude to use dynamic workflow orchestration (fan-out subagents, adversarial verify, synthesize); the watcher itself does not rewrite its own code, but the per-run workspaces are persistent git repos that can be iterated by follow-up emails \u2014 send \"project: &lt;slug&gt;\" to reuse the same codebase.",
+      "config_file": "/Users/casterly/Library/Application Support/workflow-watcher/watch.py (env vars; no separate config.json \u2014 all tunable via environment variables set in the launchd plist or shell)",
+      "settings": [
+        {
+          "key": "WORKFLOW_MODEL",
+          "type": "enum",
+          "current": "opus",
+          "options": [
+            "opus",
+            "sonnet",
+            "haiku"
+          ],
+          "description": "Default Claude model for every build; can be overridden per-email with 'model: sonnet' directive in body.",
+          "danger": "high",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        },
+        {
+          "key": "WORKFLOW_EFFORT",
+          "type": "enum",
+          "current": "xhigh",
+          "options": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "description": "Claude --effort flag passed to every run; xhigh = ultracode / max token spend.",
+          "danger": "high",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        },
+        {
+          "key": "WORKFLOW_PERMISSION_MODE",
+          "type": "enum",
+          "current": "bypassPermissions",
+          "options": [
+            "bypassPermissions",
+            "default",
+            "acceptEdits"
+          ],
+          "description": "Claude --permission-mode; bypassPermissions lets the session read/write/exec anything without approval prompts.",
+          "danger": "high",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        },
+        {
+          "key": "WORKFLOW_TIMEOUT",
+          "type": "int",
+          "current": "16200",
+          "min": "60",
+          "max": "21600",
+          "description": "Max seconds a single claude -p run is allowed to run before being killed (default 4.5 h = 16200 s).",
+          "danger": "medium",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        },
+        {
+          "key": "WORKFLOW_SUBJECT",
+          "type": "string",
+          "current": "workflow",
+          "description": "Email subject prefix that triggers a run; any subject starting with this word (case-insensitive) is matched.",
+          "danger": "medium",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        },
+        {
+          "key": "WORKFLOW_EMAIL_BACK",
+          "type": "bool",
+          "current": "1",
+          "options": [
+            "0",
+            "1"
+          ],
+          "description": "Send a summary email back to the owner when a run finishes (status, duration, commit log, file tree, final output).",
+          "danger": "low",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        },
+        {
+          "key": "WORKFLOW_GMAIL_USER",
+          "type": "string",
+          "current": "tarunsp23@gmail.com",
+          "description": "Gmail address polled for trigger emails and used to send summary replies.",
+          "danger": "high",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        },
+        {
+          "key": "WORKFLOW_ALLOWED_FROM",
+          "type": "string",
+          "current": "tarunsp23@gmail.com",
+          "description": "Only emails FROM this address trigger builds; defaults to WORKFLOW_GMAIL_USER. Change to allow a different sender.",
+          "danger": "high",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        },
+        {
+          "key": "WORKFLOW_KEYCHAIN_SVC",
+          "type": "string",
+          "current": "seeings-watcher-gmail",
+          "description": "macOS Keychain service name where the Gmail app password is stored (shared with seeings-watcher).",
+          "danger": "high",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        },
+        {
+          "key": "WORKFLOW_RUNS_DIR",
+          "type": "string",
+          "current": "/Users/casterly/Library/Application Support/workflow-watcher/runs",
+          "description": "Directory where per-project git workspaces are created; each run gets its own slug-named subdir.",
+          "danger": "medium",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        },
+        {
+          "key": "WORKFLOW_CLAUDE_BIN",
+          "type": "string",
+          "current": "claude",
+          "description": "Path or name of the claude CLI binary invoked for each build.",
+          "danger": "high",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        },
+        {
+          "key": "StartInterval (plist)",
+          "type": "int",
+          "current": "120",
+          "min": "30",
+          "max": "3600",
+          "description": "launchd polling interval in seconds; how often the watcher checks Gmail for new workflow emails.",
+          "danger": "medium",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        },
+        {
+          "key": "Nice (plist)",
+          "type": "int",
+          "current": "5",
+          "min": "0",
+          "max": "20",
+          "description": "Unix nice level for the launchd job; 5 = slightly below-normal CPU priority.",
+          "danger": "low",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.workflow-watcher.plist)"
+        }
+      ],
+      "actions": [
+        {
+          "id": "status",
+          "label": "Show active run + last 8 runs",
+          "command": "python3 '/Users/casterly/Library/Application Support/workflow-watcher/watch.py' --status",
+          "danger": "low"
+        },
+        {
+          "id": "tail-log",
+          "label": "Tail live log",
+          "command": "tail -40 /Users/casterly/Library/Logs/workflow-watcher.log",
+          "danger": "low"
+        },
+        {
+          "id": "launchd-status",
+          "label": "Check launchd PID / last-exit",
+          "command": "launchctl list | grep workflow-watcher",
+          "danger": "low"
+        },
+        {
+          "id": "restart",
+          "label": "Reload launchd job (pick up plist/watch.py changes)",
+          "command": "launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.casterly.workflow-watcher.plist 2>/dev/null; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "danger": "medium"
+        },
+        {
+          "id": "stop",
+          "label": "Stop launchd job",
+          "command": "launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "danger": "medium"
+        },
+        {
+          "id": "start",
+          "label": "Start launchd job",
+          "command": "launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "danger": "medium"
+        },
+        {
+          "id": "manual-tick",
+          "label": "Run one manual poll tick (check email now)",
+          "command": "python3 '/Users/casterly/Library/Application Support/workflow-watcher/watch.py'",
+          "danger": "medium"
+        },
+        {
+          "id": "dry-run",
+          "label": "Dry-run: print exact claude command for a prompt (no execution)",
+          "command": "python3 '/Users/casterly/Library/Application Support/workflow-watcher/watch.py' --dry-run 'build X'",
+          "danger": "low"
+        },
+        {
+          "id": "open-config",
+          "label": "Open plist in editor",
+          "command": "open ~/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+          "danger": "low"
+        },
+        {
+          "id": "open-source",
+          "label": "Open watch.py in editor",
+          "command": "open '/Users/casterly/Library/Application Support/workflow-watcher/watch.py'",
+          "danger": "low"
+        },
+        {
+          "id": "check-active-lock",
+          "label": "Show active_run.json (pid + slug of live run, if any)",
+          "command": "cat '/Users/casterly/Library/Application Support/workflow-watcher/active_run.json' 2>/dev/null || echo 'no active run'",
+          "danger": "low"
+        },
+        {
+          "id": "list-runs",
+          "label": "List all workspace runs",
+          "command": "ls -lt '/Users/casterly/Library/Application Support/workflow-watcher/runs/'",
+          "danger": "low"
+        },
+        {
+          "id": "kill-active",
+          "label": "Kill the active detached claude -p run (if stuck)",
+          "command": "jq -r '.pid' '/Users/casterly/Library/Application Support/workflow-watcher/active_run.json' 2>/dev/null | xargs -r kill && rm '/Users/casterly/Library/Application Support/workflow-watcher/active_run.json'",
+          "danger": "high"
+        }
+      ],
+      "state_files": [
+        "/Users/casterly/Library/Application Support/workflow-watcher/active_run.json \u2014 pid/slug/title/workspace/started_at/status of the currently running build (absent = idle)",
+        "/Users/casterly/Library/Application Support/workflow-watcher/runs/<slug>/_run.json \u2014 per-run state file (status, prompt, model, timestamps, rc)",
+        "/Users/casterly/Library/Application Support/workflow-watcher/runs/<slug>/_result.txt \u2014 final text output from claude -p for that run",
+        "/Users/casterly/Library/Application Support/workflow-watcher/runs/<slug>/_run.log \u2014 stderr/transcript from the claude -p session",
+        "/tmp/workflow-watcher.lock \u2014 tick-level file lock preventing overlapping launchd invocations"
+      ],
+      "logs": [
+        "/Users/casterly/Library/Logs/workflow-watcher.log"
+      ],
+      "launchd": {
+        "label": "com.casterly.workflow-watcher",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.workflow-watcher.plist",
+        "schedule": "Every 120 seconds (StartInterval=120), RunAtLoad=true",
+        "status_cmd": "launchctl list | grep workflow-watcher"
+      },
+      "status_signal": "launchctl list | grep workflow-watcher returns a row with PID != \"-\" when the tick is currently executing. For live run status, check for the existence and .pid field of /Users/casterly/Library/Application Support/workflow-watcher/active_run.json \u2014 if present and kill -0 &lt;pid&gt; succeeds, a build is actively running. Idle healthy state logs \"imap auth OK\" + \"0 unread workflow-emails; idle\" in /Users/casterly/Library/Logs/workflow-watcher.log.",
+      "launchd_installed": true
+    },
+    {
+      "name": "shed-inspector",
+      "display": "shed-inspector",
+      "kind": "daemon",
+      "root": "",
+      "purpose": "Hourly pass that inspects shed state and surfaces anomalies in proposals/thresholds.",
+      "self_evolution": "none",
+      "config_file": "",
+      "launchd": {
+        "label": "com.casterly.shed-inspector",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.shed-inspector.plist",
+        "schedule": "hourly (minute 0)",
+        "status_cmd": "launchctl list | grep com.casterly.shed-inspector"
+      },
+      "launchd_installed": true,
+      "logs": [
+        "/tmp/shed-inspector.out",
+        "/tmp/shed-inspector.err"
+      ],
+      "state_files": [],
+      "status_signal": "launchctl list | grep com.casterly.shed-inspector",
+      "settings": [],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Load daemon",
+          "command": "launchctl load ~/Library/LaunchAgents/com.casterly.shed-inspector.plist",
+          "danger": "low",
+          "description": "Start shed-inspector."
+        },
+        {
+          "id": "stop",
+          "label": "Unload daemon",
+          "command": "launchctl unload ~/Library/LaunchAgents/com.casterly.shed-inspector.plist",
+          "danger": "low",
+          "description": "Stop shed-inspector."
+        },
+        {
+          "id": "tail",
+          "label": "Tail log",
+          "command": "tail -40 /tmp/shed-inspector.out",
+          "danger": "low",
+          "description": "Recent output."
+        }
+      ]
+    },
+    {
+      "name": "twitter-bookmarks",
+      "display": "X / Twitter Bookmarks Sync",
+      "kind": "daemon",
+      "root": "/Users/casterly/.claude",
+      "purpose": "Hourly launchd job that pulls all X (Twitter) bookmarks via the GraphQL API (reading auth cookies from Brave's encrypted cookie store) and caches them to /Users/casterly/.claude/twitter-bookmarks.json for Claude Code's bookmark-lookup skill.",
+      "self_evolution": "none",
+      "settings": [
+        {
+          "key": "StartInterval",
+          "type": "int",
+          "current": "3600",
+          "description": "Sync interval in seconds (launchd plist). Default 3600 = hourly.",
+          "min": "60",
+          "max": "86400",
+          "danger": "medium",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.x-bookmarks-sync.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.x-bookmarks-sync.plist)"
+        },
+        {
+          "key": "RunAtLoad",
+          "type": "bool",
+          "current": "true",
+          "description": "Whether launchd runs the job immediately when the agent is loaded (on login).",
+          "options": [
+            "true",
+            "false"
+          ],
+          "danger": "low",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.x-bookmarks-sync.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.x-bookmarks-sync.plist)"
+        },
+        {
+          "key": "CACHE_PATH",
+          "type": "string",
+          "current": "/Users/casterly/.claude/twitter-bookmarks.json",
+          "description": "Output path for the full bookmarks JSON cache. Hardcoded in script.",
+          "danger": "medium",
+          "file": "/Users/casterly/.claude/scripts/x-bookmarks-sync.py",
+          "editable": false,
+          "origin": "read-only (x-bookmarks-sync.py)"
+        },
+        {
+          "key": "STATE_PATH",
+          "type": "string",
+          "current": "/Users/casterly/.claude/twitter-bookmarks.state.json",
+          "description": "State file path recording last_sync epoch and bookmark count.",
+          "danger": "low",
+          "file": "/Users/casterly/.claude/scripts/x-bookmarks-sync.py",
+          "editable": false,
+          "origin": "read-only (x-bookmarks-sync.py)"
+        },
+        {
+          "key": "BOOKMARKS_QUERY_ID",
+          "type": "string",
+          "current": "j5KExFXtSWj8HjRui17ydA",
+          "description": "X GraphQL query ID for the Bookmarks endpoint. Rotates occasionally; update from browser DevTools if syncs 404.",
+          "danger": "high",
+          "file": "/Users/casterly/.claude/scripts/x-bookmarks-sync.py",
+          "editable": false,
+          "origin": "read-only (x-bookmarks-sync.py)"
+        },
+        {
+          "key": "variables.count",
+          "type": "int",
+          "current": "100",
+          "description": "Number of bookmarks requested per GraphQL page. X API max is 100.",
+          "min": "1",
+          "max": "100",
+          "danger": "medium",
+          "file": "/Users/casterly/.claude/scripts/x-bookmarks-sync.py",
+          "editable": false,
+          "origin": "read-only (x-bookmarks-sync.py)"
+        },
+        {
+          "key": "page_sleep",
+          "type": "float",
+          "current": "1.5",
+          "description": "Sleep in seconds between paginated GraphQL requests to avoid rate-limiting.",
+          "min": "0.5",
+          "max": "10.0",
+          "danger": "medium",
+          "file": "/Users/casterly/.claude/scripts/x-bookmarks-sync.py",
+          "editable": false,
+          "origin": "read-only (x-bookmarks-sync.py)"
+        },
+        {
+          "key": "requests.timeout",
+          "type": "int",
+          "current": "30",
+          "description": "HTTP request timeout in seconds for each GraphQL call.",
+          "min": "5",
+          "max": "120",
+          "danger": "low",
+          "file": "/Users/casterly/.claude/scripts/x-bookmarks-sync.py",
+          "editable": false,
+          "origin": "read-only (x-bookmarks-sync.py)"
+        },
+        {
+          "key": "BRAVE_DIR",
+          "type": "string",
+          "current": "/Users/casterly/Library/Application Support/BraveSoftware/Brave-Browser",
+          "description": "Path to the Brave browser profile directory from which auth cookies are read.",
+          "danger": "high",
+          "file": "/Users/casterly/.claude/scripts/x-bookmarks-sync.py",
+          "editable": false,
+          "origin": "read-only (x-bookmarks-sync.py)"
+        },
+        {
+          "key": "variables.includePromotedContent",
+          "type": "bool",
+          "current": "false",
+          "description": "Whether to include promoted (ad) tweets in the bookmarks response.",
+          "options": [
+            "true",
+            "false"
+          ],
+          "danger": "low",
+          "file": "/Users/casterly/.claude/scripts/x-bookmarks-sync.py",
+          "editable": false,
+          "origin": "read-only (x-bookmarks-sync.py)"
+        },
+        {
+          "key": "StandardOutPath / StandardErrorPath",
+          "type": "string",
+          "current": "/Users/casterly/.claude/logs/x-bookmarks-sync.log",
+          "description": "Log file path for both stdout and stderr from the sync script.",
+          "danger": "low",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.x-bookmarks-sync.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.x-bookmarks-sync.plist)"
+        }
+      ],
+      "actions": [
+        {
+          "id": "status",
+          "label": "Check launchd status",
+          "command": "launchctl list | grep com.casterly.x-bookmarks-sync",
+          "danger": "low",
+          "description": "Shows PID (or - if not running) and last exit code for the sync agent"
+        },
+        {
+          "id": "start",
+          "label": "Load / start agent",
+          "command": "launchctl load /Users/casterly/Library/LaunchAgents/com.casterly.x-bookmarks-sync.plist",
+          "danger": "low",
+          "description": "Load and start the launchd agent (runs immediately if RunAtLoad=true)"
+        },
+        {
+          "id": "stop",
+          "label": "Unload / stop agent",
+          "command": "launchctl unload /Users/casterly/Library/LaunchAgents/com.casterly.x-bookmarks-sync.plist",
+          "danger": "medium",
+          "description": "Stops the agent and prevents future scheduled runs until reloaded"
+        },
+        {
+          "id": "restart",
+          "label": "Restart agent",
+          "command": "launchctl unload /Users/casterly/Library/LaunchAgents/com.casterly.x-bookmarks-sync.plist && launchctl load /Users/casterly/Library/LaunchAgents/com.casterly.x-bookmarks-sync.plist",
+          "danger": "medium",
+          "description": "Full unload + reload cycle to pick up plist changes"
+        },
+        {
+          "id": "run-now",
+          "label": "Force sync now",
+          "command": "/Library/Frameworks/Python.framework/Versions/3.9/bin/python3 /Users/casterly/.claude/scripts/x-bookmarks-sync.py",
+          "danger": "medium",
+          "description": "Run the sync script manually (reads Brave cookies, hits X GraphQL, overwrites cache)"
+        },
+        {
+          "id": "tail-log",
+          "label": "Tail log",
+          "command": "tail -50 /Users/casterly/.claude/logs/x-bookmarks-sync.log",
+          "danger": "low",
+          "description": "Show the last 50 lines of the combined stdout/stderr log"
+        },
+        {
+          "id": "open-log",
+          "label": "Open log in Console",
+          "command": "open /Users/casterly/.claude/logs/x-bookmarks-sync.log",
+          "danger": "low",
+          "description": "Open the log file in the default app"
+        },
+        {
+          "id": "open-script",
+          "label": "Open sync script",
+          "command": "open /Users/casterly/.claude/scripts/x-bookmarks-sync.py",
+          "danger": "low",
+          "description": "Open the Python sync script for editing"
+        },
+        {
+          "id": "open-plist",
+          "label": "Open plist config",
+          "command": "open /Users/casterly/Library/LaunchAgents/com.casterly.x-bookmarks-sync.plist",
+          "danger": "low",
+          "description": "Open the launchd plist in the default editor"
+        },
+        {
+          "id": "show-state",
+          "label": "Show last sync state",
+          "command": "cat /Users/casterly/.claude/twitter-bookmarks.state.json",
+          "danger": "low",
+          "description": "Print last_sync epoch and bookmark count from the state file"
+        },
+        {
+          "id": "show-cache-size",
+          "label": "Show cache file size",
+          "command": "ls -lh /Users/casterly/.claude/twitter-bookmarks.json",
+          "danger": "low",
+          "description": "Show size and modification time of the full bookmarks cache"
+        }
+      ],
+      "status_signal": "launchctl list | grep com.casterly.x-bookmarks-sync \u2014 if PID column is a number the job is actively running; if \\\"-\\\" and exit code 0 the job ran successfully and is idle between intervals; non-zero exit code means the last run failed. Secondary check: compare state file last_sync epoch (cat /Users/casterly/.claude/twitter-bookmarks.state.json) against current time \u2014 if older than 7200 seconds the scheduled run may have been missed.",
+      "launchd": {
+        "label": "com.casterly.x-bookmarks-sync",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.x-bookmarks-sync.plist",
+        "schedule": "StartInterval 3600s (every hour); RunAtLoad=true",
+        "status_cmd": "launchctl list | grep com.casterly.x-bookmarks-sync"
+      },
+      "logs": [
+        "/Users/casterly/.claude/logs/x-bookmarks-sync.log"
+      ],
+      "state_files": [
+        "/Users/casterly/.claude/twitter-bookmarks.state.json \u2014 last_sync epoch + bookmark count",
+        "/Users/casterly/.claude/twitter-bookmarks.json \u2014 full bookmarks cache (618 entries as of last sync)"
+      ],
+      "config_file": "/Users/casterly/Library/LaunchAgents/com.casterly.x-bookmarks-sync.plist",
+      "notes": "Auth is pulled entirely from Brave's encrypted cookie store using the macOS Keychain key \"Brave Safe Storage\" \u2014 no env vars or API keys are stored on disk. The BOOKMARKS_QUERY_ID (currently j5KExFXtSWj8HjRui17ydA) is the most fragile setting: X rotates it without notice. When syncs start returning 404, capture a fresh ID from browser DevTools (Network tab on x.com/i/bookmarks, filter \"Bookmarks\") and update the constant in the script. Current state: launchd label loaded (PID=\"-\", exit=0), last successful sync 2026-05-31 17:18 with 618 bookmarks, cache size ~349 KB.",
+      "launchd_installed": true
+    },
+    {
+      "name": "curby-jarvis",
+      "display": "Curby JARVIS \u2014 Voice + Gesture macOS Controller",
+      "kind": "voice-gesture",
+      "root": "/Users/casterly/Documents/Dev/curby-jarvis",
+      "purpose": "Voice + hand-gesture universal macOS controller: routes spoken intent through a cost-ordered connector chain (AX, media keys, browser, MCP, Claude agent loop, computer-use) and drives any app without per-app plugins.",
+      "self_evolution": "AgentLoopConnector (cost 9) runs a structured Claude tool-use loop that exposes every registered connector as a tool and composes multi-step plans at runtime; MCP bridge dynamically surfaces any server listed in ~/.curby/mcp_servers.json as a new connector at startup; session memory (SQLite at ~/.curby/session.db) accumulates action history across runs; telemetry JSONL (~/.curby/jarvis-events.jsonl) feeds latency and routing data that could be used to retrain/reprioritize the rule table.",
+      "config_file": "/Users/casterly/.curby/config.json",
+      "settings": [
+        {
+          "key": "wake_word",
+          "type": "string",
+          "current": "hey curby",
+          "description": "Phrase that must prefix every utterance before routing. Set env CURBY_WAKE='' to disable (all speech routes).",
+          "danger": "medium",
+          "file": "env: CURBY_WAKE (default 'hey curby' in app.py line 744)",
+          "editable": false,
+          "origin": "read-only (env: CURBY_WAKE (default 'hey curby' in app.py line 744))"
+        },
+        {
+          "key": "voice",
+          "type": "string",
+          "current": "Ava (Premium)",
+          "options": [
+            "Ava (Premium)",
+            "Samantha",
+            "any AVSpeechSynthesisVoice identifier"
+          ],
+          "description": "AVSpeechSynthesizer voice used for TTS spoken replies.",
+          "danger": "low",
+          "file": "/Users/casterly/.curby/config.json",
+          "editable": true,
+          "origin": "live:config.json"
+        },
+        {
+          "key": "rate",
+          "type": "int",
+          "current": "220",
+          "min": "80",
+          "max": "400",
+          "description": "TTS words-per-minute rate for spoken confirmation and detail_text replies.",
+          "danger": "low",
+          "file": "/Users/casterly/.curby/config.json",
+          "editable": true,
+          "origin": "live:config.json"
+        },
+        {
+          "key": "backend",
+          "type": "string",
+          "current": "/Users/casterly/.curby/private/oauth_fast.py",
+          "description": "Path to the Python module providing the AI backend for quick-ask (sibling curby). Curby-JARVIS uses ANTHROPIC_API_KEY or CURBY_BACKEND env instead.",
+          "danger": "medium",
+          "file": "/Users/casterly/.curby/config.json",
+          "editable": true,
+          "origin": "live:config.json"
+        },
+        {
+          "key": "ANTHROPIC_API_KEY",
+          "type": "string",
+          "current": "(unset \u2014 falls back to claude CLI shim)",
+          "description": "Anthropic API key enabling AgentLoopConnector, ComputerUseConnector, and IntentParseConnector. Without it the system uses the local claude binary via ClaudeCliClient.",
+          "danger": "high",
+          "file": "env: ANTHROPIC_API_KEY",
+          "editable": false,
+          "origin": "read-only (env: ANTHROPIC_API_KEY)"
+        },
+        {
+          "key": "CURBY_BACKEND",
+          "type": "enum",
+          "current": "(unset)",
+          "options": [
+            "cli",
+            "(unset)"
+          ],
+          "description": "Set to 'cli' to force the claude binary backend regardless of whether ANTHROPIC_API_KEY is present.",
+          "danger": "medium",
+          "file": "env: CURBY_BACKEND (claude_cli.py line 50)",
+          "editable": false,
+          "origin": "read-only (env: CURBY_BACKEND (claude_cli.py line 50))"
+        },
+        {
+          "key": "CLAUDE_CLI",
+          "type": "string",
+          "current": "(unset \u2014 auto-resolved via which claude)",
+          "description": "Explicit path to the claude binary. Overrides PATH lookup for agent_fallback and AgentLoopConnector CLI shim.",
+          "danger": "medium",
+          "file": "env: CLAUDE_CLI (claude_cli.py line 70, agent_fallback.py line 60)",
+          "editable": false,
+          "origin": "read-only (env: CLAUDE_CLI (claude_cli.py line 70, agent_fallback.py line 60))"
+        },
+        {
+          "key": "CURBY_SOUND",
+          "type": "enum",
+          "current": "1",
+          "options": [
+            "0",
+            "1"
+          ],
+          "description": "Enable/disable on-device earcons (ack chime, done tone, error beep) and TTS audio. Set to 0 to silence all audio output.",
+          "danger": "low",
+          "file": "env: CURBY_SOUND (audio_feedback.py line 34)",
+          "editable": false,
+          "origin": "read-only (env: CURBY_SOUND (audio_feedback.py line 34))"
+        },
+        {
+          "key": "agent_loop.model",
+          "type": "string",
+          "current": "claude-haiku-4-5-20251001",
+          "options": [
+            "claude-haiku-4-5-20251001",
+            "claude-sonnet-4-6",
+            "claude-opus-4"
+          ],
+          "description": "Claude model used by AgentLoopConnector (cost 9) for multi-step planning. Haiku is the default for cost; upgrade to Sonnet for harder tasks.",
+          "danger": "high",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/connectors/agent_loop.py (line 47)",
+          "editable": false,
+          "origin": "read-only (agent_loop.py (line 47))"
+        },
+        {
+          "key": "agent_loop.max_steps",
+          "type": "int",
+          "current": "12",
+          "min": "1",
+          "max": "50",
+          "description": "Hard cap on tool-use iterations in a single AgentLoop run. Prevents runaway multi-step plans that could chain many system actions.",
+          "danger": "high",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/connectors/agent_loop.py (line 48)",
+          "editable": false,
+          "origin": "read-only (agent_loop.py (line 48))"
+        },
+        {
+          "key": "computer_use.model",
+          "type": "string",
+          "current": "claude-sonnet-4-6",
+          "options": [
+            "claude-sonnet-4-6",
+            "claude-haiku-4-5-20251001"
+          ],
+          "description": "Claude model used by ComputerUseConnector (cost 11) for pixel-level vision actions.",
+          "danger": "high",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/connectors/computer_use.py (line 45)",
+          "editable": false,
+          "origin": "read-only (computer_use.py (line 45))"
+        },
+        {
+          "key": "computer_use.max_steps",
+          "type": "int",
+          "current": "10",
+          "min": "1",
+          "max": "30",
+          "description": "Hard cap on screenshot\u2192action iterations in a single ComputerUse run. Each step takes a screenshot and issues a CGEvent action.",
+          "danger": "high",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/connectors/computer_use.py (line 46)",
+          "editable": false,
+          "origin": "read-only (computer_use.py (line 46))"
+        },
+        {
+          "key": "circuit_breaker.fail_max",
+          "type": "int",
+          "current": "5",
+          "min": "1",
+          "max": "20",
+          "description": "Consecutive failures before a network-bound connector (agent_loop, computer_use, mcp, browser_tab) opens its circuit breaker and is skipped for reset_timeout seconds.",
+          "danger": "high",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/circuit_breaker.py (line 34)",
+          "editable": false,
+          "origin": "read-only (circuit_breaker.py (line 34))"
+        },
+        {
+          "key": "circuit_breaker.reset_timeout",
+          "type": "float",
+          "current": "30.0",
+          "min": "5",
+          "max": "300",
+          "description": "Seconds a tripped circuit breaker stays open (fast-failing) before entering half-open trial mode.",
+          "danger": "high",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/circuit_breaker.py (line 35)",
+          "editable": false,
+          "origin": "read-only (circuit_breaker.py (line 35))"
+        },
+        {
+          "key": "stt.silence_s",
+          "type": "float",
+          "current": "1.4",
+          "min": "0.5",
+          "max": "3.0",
+          "description": "Seconds of transcription stability (no new words) before VoiceListener finalizes a phrase. Lower = faster response but risks chopping mid-sentence.",
+          "danger": "medium",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/stt.py (line 230)",
+          "editable": false,
+          "origin": "read-only (stt.py (line 230))"
+        },
+        {
+          "key": "stt.max_utt_s",
+          "type": "float",
+          "current": "12.0",
+          "min": "5.0",
+          "max": "30.0",
+          "description": "Hard cap in seconds on utterance duration; run-on speech is force-finalized at this wall time.",
+          "danger": "medium",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/stt.py (line 234)",
+          "editable": false,
+          "origin": "read-only (stt.py (line 234))"
+        },
+        {
+          "key": "stt.locale",
+          "type": "string",
+          "current": "en-US",
+          "description": "BCP-47 locale tag passed to SFSpeechRecognizer. Change for non-English on-device recognition.",
+          "danger": "medium",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/stt.py (line 229)",
+          "editable": false,
+          "origin": "read-only (stt.py (line 229))"
+        },
+        {
+          "key": "confirm_timeout_s",
+          "type": "float",
+          "current": "30.0",
+          "min": "5.0",
+          "max": "120.0",
+          "description": "Seconds before an unconfirmed irreversible action is auto-cancelled. If the frosted console confirm card is ignored, the action is dropped after this window.",
+          "danger": "high",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/app.py (line 118)",
+          "editable": false,
+          "origin": "read-only (app.py (line 118))"
+        },
+        {
+          "key": "undo_ring.depth",
+          "type": "int",
+          "current": "32",
+          "min": "1",
+          "max": "200",
+          "description": "In-memory undo ring size (number of actions that can be undone in a session). Durable history is unbounded in SQLite.",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/session_state.py (line 44)",
+          "editable": false,
+          "origin": "read-only (session_state.py (line 44))"
+        },
+        {
+          "key": "gesture_bus.hysteresis",
+          "type": "int",
+          "current": "3",
+          "min": "1",
+          "max": "10",
+          "description": "Minimum consecutive agreeing frames before a gesture fires. Lower = more sensitive (more false positives); higher = requires a held pose.",
+          "danger": "medium",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/pointer/gesture_bus.py (HYSTERESIS_FRAMES line 40)",
+          "editable": false,
+          "origin": "read-only (gesture_bus.py (HYSTERESIS_FRAMES line 40))"
+        },
+        {
+          "key": "gesture_bus.cooldown_s",
+          "type": "float",
+          "current": "0.5",
+          "min": "0.1",
+          "max": "2.0",
+          "description": "Seconds of quiet after a gesture fires before the same gesture can fire again. Prevents 30-fps floods from triggering multiple actions.",
+          "danger": "medium",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/pointer/gesture_bus.py (COOLDOWN_S line 43)",
+          "editable": false,
+          "origin": "read-only (gesture_bus.py (COOLDOWN_S line 43))"
+        },
+        {
+          "key": "pointer_stream.url",
+          "type": "string",
+          "current": "ws://127.0.0.1:8765",
+          "description": "WebSocket URL of the hand-signal gesture daemon. Change if the daemon listens on a different port.",
+          "danger": "medium",
+          "file": "/Users/casterly/Documents/Dev/curby-jarvis/src/curby_jarvis/pointer/ws_client.py (DEFAULT_URL line 45)",
+          "editable": false,
+          "origin": "read-only (ws_client.py (DEFAULT_URL line 45))"
+        },
+        {
+          "key": "mcp_servers",
+          "type": "list",
+          "current": "(file absent \u2014 no MCP servers configured)",
+          "description": "JSON array of MCP server definitions. Each entry needs 'name' + ('command' for stdio or 'url' for SSE). Each advertised tool becomes a cost-7 router connector.",
+          "danger": "high",
+          "file": "/Users/casterly/.curby/mcp_servers.json",
+          "editable": false,
+          "origin": "read-only (mcp_servers.json)"
+        }
+      ],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Start (live mode)",
+          "command": "/Users/casterly/Documents/Dev/curby-jarvis/.venv/bin/python -m curby_jarvis.app --live",
+          "danger": "medium",
+          "description": "Launch full controller: voice in, gesture reticle, HUD overlays, connector chain"
+        },
+        {
+          "id": "stop",
+          "label": "Stop (launchctl \u2014 sibling curby)",
+          "command": "launchctl unload ~/Library/LaunchAgents/com.casterly.curby.plist 2>/dev/null || echo 'not loaded'",
+          "danger": "medium",
+          "description": "Unload the sibling curby LaunchAgent (the jarvis v2 branch has no installed plist)"
+        },
+        {
+          "id": "check",
+          "label": "Preflight check",
+          "command": "/Users/casterly/Documents/Dev/curby-jarvis/.venv/bin/python -m curby_jarvis.app --check",
+          "danger": "low",
+          "description": "Probe Mic, Speech, Accessibility, Screen Recording permissions and API key/CLI backend"
+        },
+        {
+          "id": "dry-run",
+          "label": "Dry-run (audit JSON)",
+          "command": "/Users/casterly/Documents/Dev/curby-jarvis/.venv/bin/python -m curby_jarvis.app --say 'open Spotify' --dry-run",
+          "danger": "low",
+          "description": "Route an utterance through the full connector chain and emit a JSON audit record without executing"
+        },
+        {
+          "id": "tail-log",
+          "label": "Tail event log (JSONL)",
+          "command": "tail -40 /Users/casterly/.curby/jarvis-events.jsonl",
+          "danger": "low",
+          "description": "Stream live routing decisions, latency, and circuit-breaker transitions"
+        },
+        {
+          "id": "tail-curby-log",
+          "label": "Tail curby process log",
+          "command": "tail -40 /tmp/curby.log",
+          "danger": "low",
+          "description": "Tail the sibling curby LaunchAgent stdout/stderr"
+        },
+        {
+          "id": "open-config",
+          "label": "Open config.json",
+          "command": "open /Users/casterly/.curby/config.json",
+          "danger": "low",
+          "description": "Open the curby config file in the default editor"
+        },
+        {
+          "id": "open-mcp-config",
+          "label": "Open MCP servers config",
+          "command": "open /Users/casterly/.curby/mcp_servers.json 2>/dev/null || echo '[]' > /Users/casterly/.curby/mcp_servers.json && open /Users/casterly/.curby/mcp_servers.json",
+          "danger": "low",
+          "description": "Open (creating if absent) the MCP server list \u2014 each entry becomes a cost-7 router tool"
+        },
+        {
+          "id": "run-tests",
+          "label": "Run test suite",
+          "command": "cd /Users/casterly/Documents/Dev/curby-jarvis && QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q",
+          "danger": "low",
+          "description": "Run all 742 tests headless (no mic/display needed)"
+        },
+        {
+          "id": "status",
+          "label": "Check launchctl status",
+          "command": "launchctl list | grep -i 'curby\\|jarvis'",
+          "danger": "low",
+          "description": "Show PID and exit code for all curby/jarvis launchd services"
+        },
+        {
+          "id": "dump-session-actions",
+          "label": "Dump last 20 action log entries",
+          "command": "sqlite3 /Users/casterly/.curby/session.db 'SELECT ts,verb,target,mechanism,ok,risk FROM actions ORDER BY id DESC LIMIT 20;' 2>/dev/null",
+          "danger": "low",
+          "description": "Read the durable SQLite action history (all sessions)"
+        },
+        {
+          "id": "reset-breakers",
+          "label": "Reset circuit breakers (restart app)",
+          "command": "pkill -f 'curby_jarvis.app' 2>/dev/null; sleep 1; /Users/casterly/Documents/Dev/curby-jarvis/.venv/bin/python -m curby_jarvis.app --live &",
+          "danger": "medium",
+          "description": "Kill and relaunch to reset all in-memory circuit breakers to closed state"
+        }
+      ],
+      "state_files": [
+        "/Users/casterly/.curby/config.json \u2014 voice/rate/backend config",
+        "/Users/casterly/.curby/mcp_servers.json \u2014 MCP server definitions (absent = no MCP connectors)",
+        "/Users/casterly/.curby/session.db \u2014 SQLite durable action log + undo history",
+        "/Users/casterly/.curby/jarvis-events.jsonl \u2014 append-only JSONL telemetry (routing decisions, latency, breaker transitions)",
+        "/Users/casterly/.curby/quick-ask-log.jsonl \u2014 sibling curby quick-ask JSONL history",
+        "/Users/casterly/.curby/quick-ask-session.json \u2014 sibling curby conversation continuation state",
+        "/Users/casterly/.curby/state.json \u2014 sibling curby UI position state",
+        "/Users/casterly/.curby/stats.jsonl \u2014 sibling curby P50/P95 latency stats",
+        "/Users/casterly/.curby/curby.log \u2014 sibling curby event log",
+        "/tmp/curby.log \u2014 sibling curby LaunchAgent stdout/stderr",
+        "/Users/casterly/Documents/Dev/curby-jarvis/build/Curby JARVIS.app \u2014 signed .app bundle (enables TCC prompting for Speech)"
+      ],
+      "logs": [
+        "/Users/casterly/.curby/jarvis-events.jsonl",
+        "/Users/casterly/.curby/curby.log",
+        "/tmp/curby.log"
+      ],
+      "launchd": {
+        "label": "com.casterly.curby",
+        "plist_path": "/Users/casterly/Documents/Dev/curby/scripts/com.casterly.curby.plist",
+        "schedule": "RunAtLoad + KeepAlive (always-on, restarts on exit)",
+        "status_cmd": "launchctl list | grep com.casterly.curby"
+      },
+      "status_signal": "launchctl list | grep com.casterly.curby \u2014 a numeric PID in column 1 means running; '-' means stopped. For jarvis v2 (uninstalled, no plist in ~/Library/LaunchAgents): check pgrep -f 'curby_jarvis.app --live' for a live PID, and check mtime of /Users/casterly/.curby/jarvis-events.jsonl (recent = active session).",
+      "notes": "Two distinct projects share the ~/.curby/ state directory: (1) curby-jarvis at /Users/casterly/Documents/Dev/curby-jarvis \u2014 the v2.0.0 JARVIS revamp on branch revamp/jarvis-v2, 742 tests, NOT yet merged/installed as a LaunchAgent; (2) sibling curby at /Users/casterly/Documents/Dev/curby \u2014 the v0.4 quick-ask + agent-dispatch app with the active LaunchAgent (com.casterly.curby, plist at /Users/casterly/Documents/Dev/curby/scripts/com.casterly.curby.plist). The launchd label in the prompt (com.tarun.curby) does not match either installed service; the real installed label is com.casterly.curby. The config.json (voice/rate/backend) belongs to the sibling curby app; curby-jarvis reads it for TTS voice preference but uses ANTHROPIC_API_KEY / CURBY_BACKEND env for its AI backend. The mcp_servers.json file is currently absent \u2014 no MCP connectors will load at startup. Circuit breakers are in-memory only; restarting the process resets them all to closed state.",
+      "launchd_installed": false
+    },
+    {
+      "name": "laptop-dictation",
+      "display": "laptop-dictation",
+      "kind": "voice-gesture",
+      "root": "",
+      "purpose": "Keeps the LaptopDictation voice app running for push-to-talk dictation.",
+      "self_evolution": "none",
+      "config_file": "",
+      "launchd": {
+        "label": "com.casterlygit.laptop-dictation",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterlygit.laptop-dictation.plist",
+        "schedule": "RunAtLoad + KeepAlive",
+        "status_cmd": "launchctl list | grep com.casterlygit.laptop-dictation"
+      },
+      "launchd_installed": true,
+      "logs": [
+        "/Users/casterly/Library/Logs/laptop-dictation.out.log"
+      ],
+      "state_files": [],
+      "status_signal": "launchctl list | grep com.casterlygit.laptop-dictation",
+      "settings": [],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Load daemon",
+          "command": "launchctl load ~/Library/LaunchAgents/com.casterlygit.laptop-dictation.plist",
+          "danger": "low",
+          "description": "Start laptop-dictation."
+        },
+        {
+          "id": "stop",
+          "label": "Unload daemon",
+          "command": "launchctl unload ~/Library/LaunchAgents/com.casterlygit.laptop-dictation.plist",
+          "danger": "medium",
+          "description": "Stop laptop-dictation."
+        },
+        {
+          "id": "tail",
+          "label": "Tail log",
+          "command": "tail -40 /Users/casterly/Library/Logs/laptop-dictation.out.log",
+          "danger": "low",
+          "description": "Recent output."
+        }
+      ]
+    },
+    {
+      "name": "ollama",
+      "display": "Ollama",
+      "kind": "daemon",
+      "root": "",
+      "purpose": "Local LLM inference server (used by curby and local tools).",
+      "self_evolution": "none",
+      "config_file": "",
+      "launchd": {
+        "label": "homebrew.mxcl.ollama",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/homebrew.mxcl.ollama.plist",
+        "schedule": "RunAtLoad + KeepAlive",
+        "status_cmd": "launchctl list | grep homebrew.mxcl.ollama"
+      },
+      "launchd_installed": true,
+      "logs": [],
+      "state_files": [],
+      "status_signal": "launchctl list | grep homebrew.mxcl.ollama",
+      "settings": [],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Load daemon",
+          "command": "launchctl load ~/Library/LaunchAgents/homebrew.mxcl.ollama.plist",
+          "danger": "low",
+          "description": "Start Ollama."
+        },
+        {
+          "id": "stop",
+          "label": "Unload daemon",
+          "command": "launchctl unload ~/Library/LaunchAgents/homebrew.mxcl.ollama.plist",
+          "danger": "medium",
+          "description": "Stop Ollama."
+        }
+      ]
+    },
+    {
+      "name": "vk-theme",
+      "display": "vk-theme \u2014 Matte-Black/Neon \u00dcbersicht Desktop HUD",
+      "kind": "widget",
+      "root": "/Users/casterly/Documents/Dev/vk-theme",
+      "purpose": "Matte-black + neon \u00dcbersicht widget set: two-rail layout with a clock/weather hero, vitals, music, pomo, GitHub heatmap, calendar, todo, seeings bookshelf, quote, and a 7-tile glass dock \u2014 all driven by a single orchestrator widget (vk-_drag.coffee).",
+      "self_evolution": "Orchestrator increments VERSION const (e.g. \"v8.0-2026-05-30-rail-h\") to clear stale state; PHASES array hard-codes 12 neon hues keyed to hour ranges; RAIL_H declared heights must be manually bumped when widget content grows. No automated learning.",
+      "settings": [
+        {
+          "key": "orchestrator.VERSION",
+          "type": "string",
+          "current": "v8.0-2026-05-30-rail-h",
+          "description": "Guard token in vk-_drag.coffee; bump this string to force a full orchestrator reload after afterRender edits.",
+          "danger": "medium",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.LEFT_RAIL",
+          "type": "list",
+          "current": "[\"vk-stats\", \"vk-music\", \"vk-pomo\", \"vk-github\"]",
+          "description": "Top-to-bottom widget order for the left column. Edit to reorder or add/remove widgets.",
+          "danger": "medium",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.RIGHT_RAIL",
+          "type": "list",
+          "current": "[\"vk-todo\", \"vk-calendar\", \"vk-seeings\", \"vk-quote\"]",
+          "description": "Top-to-bottom widget order for the right column.",
+          "danger": "medium",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.RAIL_H.vk-stats",
+          "type": "int",
+          "current": "340",
+          "description": "Declared collapsed height (px) for vk-stats in rail flow; too small causes overlap with widget below.",
+          "danger": "low",
+          "min": "200",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.RAIL_H.vk-music",
+          "type": "int",
+          "current": "500",
+          "description": "Declared collapsed height (px) for vk-music.",
+          "danger": "low",
+          "min": "200",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.RAIL_H.vk-pomo",
+          "type": "int",
+          "current": "230",
+          "description": "Declared collapsed height (px) for vk-pomo.",
+          "danger": "low",
+          "min": "150",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.RAIL_H.vk-github",
+          "type": "int",
+          "current": "200",
+          "description": "Declared collapsed height (px) for vk-github heatmap.",
+          "danger": "low",
+          "min": "150",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.RAIL_H.vk-todo",
+          "type": "int",
+          "current": "360",
+          "description": "Declared collapsed height (px) for vk-todo.",
+          "danger": "low",
+          "min": "200",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.RAIL_H.vk-calendar",
+          "type": "int",
+          "current": "360",
+          "description": "Declared collapsed height (px) for vk-calendar.",
+          "danger": "low",
+          "min": "200",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.RAIL_H.vk-seeings",
+          "type": "int",
+          "current": "240",
+          "description": "Declared collapsed height (px) for vk-seeings bookshelf.",
+          "danger": "low",
+          "min": "150",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.RAIL_H.vk-quote",
+          "type": "int",
+          "current": "140",
+          "description": "Declared collapsed height (px) for vk-quote.",
+          "danger": "low",
+          "min": "80",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.narrow_breakpoint_px",
+          "type": "int",
+          "current": "1700",
+          "description": "Screen width threshold (px) below which narrow geometry is used (railW=250, heroMax=600).",
+          "danger": "medium",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.geo.railW_narrow",
+          "type": "int",
+          "current": "250",
+          "description": "Rail column width (px) when screen width < 1700 (laptop mode).",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "layout.geo.railW_wide",
+          "type": "int",
+          "current": "320",
+          "description": "Rail column width (px) when screen width >= 1700 (ultrawide mode).",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "accent.phase_check_interval_ms",
+          "type": "int",
+          "current": "60000",
+          "description": "How often (ms) the orchestrator re-checks the hour and applies the correct neon phase color to --vk-accent.",
+          "danger": "low",
+          "min": "10000",
+          "max": "3600000",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "accent.background_redraw_interval_ms",
+          "type": "int",
+          "current": "60000",
+          "description": "How often (ms) the generative canvas background is redrawn (picks up new accent color).",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-_drag.coffee.disabled)"
+        },
+        {
+          "key": "dock.refreshFrequency_ms",
+          "type": "int",
+          "current": "3000",
+          "description": "How often \u00dcbersicht re-runs vk-dock-data.sh to update all 7 dock tiles.",
+          "danger": "medium",
+          "min": "1000",
+          "max": "30000",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-dock.coffee",
+          "editable": false,
+          "origin": "read-only (vk-dock.coffee)"
+        },
+        {
+          "key": "dock.tile_base_laptop_px",
+          "type": "int",
+          "current": "54",
+          "description": "Dock tile size (px) in laptop tier (width < 2000px).",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-dock.coffee",
+          "editable": false,
+          "origin": "read-only (vk-dock.coffee)"
+        },
+        {
+          "key": "dock.tile_base_ultrawide_px",
+          "type": "int",
+          "current": "64",
+          "description": "Dock tile size (px) in ultrawide tier (width >= 2000px).",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-dock.coffee",
+          "editable": false,
+          "origin": "read-only (vk-dock.coffee)"
+        },
+        {
+          "key": "dock.mag_max_scale_laptop",
+          "type": "float",
+          "current": "1.62",
+          "description": "Maximum magnification scale factor on hover in laptop tier.",
+          "danger": "low",
+          "min": "1.0",
+          "max": "2.5",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-dock.coffee",
+          "editable": false,
+          "origin": "read-only (vk-dock.coffee)"
+        },
+        {
+          "key": "dock.mag_max_scale_ultrawide",
+          "type": "float",
+          "current": "1.72",
+          "description": "Maximum magnification scale factor on hover in ultrawide tier.",
+          "danger": "low",
+          "min": "1.0",
+          "max": "2.5",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-dock.coffee",
+          "editable": false,
+          "origin": "read-only (vk-dock.coffee)"
+        },
+        {
+          "key": "dock.mag_range_laptop_px",
+          "type": "int",
+          "current": "130",
+          "description": "Cursor proximity radius (px) within which dock magnification activates (laptop tier).",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-dock.coffee",
+          "editable": false,
+          "origin": "read-only (vk-dock.coffee)"
+        },
+        {
+          "key": "dock.mag_range_ultrawide_px",
+          "type": "int",
+          "current": "160",
+          "description": "Cursor proximity radius (px) for magnification in ultrawide tier.",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-dock.coffee",
+          "editable": false,
+          "origin": "read-only (vk-dock.coffee)"
+        },
+        {
+          "key": "dock.ultrawide_breakpoint_px",
+          "type": "int",
+          "current": "2000",
+          "description": "Screen width (px) threshold above which dock switches to ultrawide tier.",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-dock.coffee",
+          "editable": false,
+          "origin": "read-only (vk-dock.coffee)"
+        },
+        {
+          "key": "stats.refreshFrequency_ms",
+          "type": "int",
+          "current": "3000",
+          "description": "How often vk-stats-helper.sh is called to update CPU/RAM/net/battery readings.",
+          "danger": "medium",
+          "min": "1000",
+          "max": "30000",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-stats.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-stats.coffee.disabled)"
+        },
+        {
+          "key": "stats.SLOW_TTL_seconds",
+          "type": "int",
+          "current": "300",
+          "description": "Cache TTL (s) for slow battery/wifi fields in vk-stats-helper.sh; avoids expensive system_profiler on every 3s tick.",
+          "danger": "medium",
+          "min": "60",
+          "max": "1800",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-stats-helper.sh",
+          "editable": false,
+          "origin": "read-only (vk-stats-helper.sh)"
+        },
+        {
+          "key": "music.refreshFrequency_ms",
+          "type": "int",
+          "current": "5000",
+          "description": "How often vk-music polls nowplaying-cli / osascript for track changes; progress bar interpolates locally between polls.",
+          "danger": "medium",
+          "min": "1000",
+          "max": "30000",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-music.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-music.coffee.disabled)"
+        },
+        {
+          "key": "clockweather.refreshFrequency_ms",
+          "type": "int",
+          "current": "600000",
+          "description": "How often vk-clockweather-helper.py is called to refresh weather data (10 min); clock ticks locally every 1s.",
+          "danger": "low",
+          "min": "60000",
+          "max": "3600000",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-clockweather.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-clockweather.coffee.disabled)"
+        },
+        {
+          "key": "clockweather.DEFAULT_LAT",
+          "type": "float",
+          "current": "33.3062",
+          "description": "Fallback latitude used when ipapi.co geolocation fails.",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-clockweather-helper.py",
+          "editable": false,
+          "origin": "read-only (vk-clockweather-helper.py)"
+        },
+        {
+          "key": "clockweather.DEFAULT_LON",
+          "type": "float",
+          "current": "-111.8413",
+          "description": "Fallback longitude used when ipapi.co geolocation fails.",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-clockweather-helper.py",
+          "editable": false,
+          "origin": "read-only (vk-clockweather-helper.py)"
+        },
+        {
+          "key": "clockweather.DEFAULT_CITY",
+          "type": "string",
+          "current": "chandler",
+          "description": "Fallback city name displayed when geolocation fails.",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-clockweather-helper.py",
+          "editable": false,
+          "origin": "read-only (vk-clockweather-helper.py)"
+        },
+        {
+          "key": "clockweather.api_timeout_seconds",
+          "type": "float",
+          "current": "3.5",
+          "description": "HTTP timeout (s) for each Open-Meteo and ipapi.co call in the weather helper.",
+          "danger": "low",
+          "min": "1.0",
+          "max": "15.0",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-clockweather-helper.py",
+          "editable": false,
+          "origin": "read-only (vk-clockweather-helper.py)"
+        },
+        {
+          "key": "github.refreshFrequency_ms",
+          "type": "int",
+          "current": "1800000",
+          "description": "How often vk-github-helper.sh fetches the 24-week contribution heatmap (30 min).",
+          "danger": "low",
+          "min": "300000",
+          "max": "7200000",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-github.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-github.coffee.disabled)"
+        },
+        {
+          "key": "github.curl_max_time_seconds",
+          "type": "int",
+          "current": "8",
+          "description": "curl --max-time for the GitHub contributions API fetch; bumped from 4s to survive cold starts.",
+          "danger": "low",
+          "min": "4",
+          "max": "30",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-github-helper.sh",
+          "editable": false,
+          "origin": "read-only (vk-github-helper.sh)"
+        },
+        {
+          "key": "github.USERNAME",
+          "type": "string",
+          "current": "CasterlyGit",
+          "description": "GitHub username whose contribution data is displayed on the heatmap.",
+          "danger": "low",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-github-helper.sh",
+          "editable": false,
+          "origin": "read-only (vk-github-helper.sh)"
+        },
+        {
+          "key": "seeings.refreshFrequency_ms",
+          "type": "int",
+          "current": "30000",
+          "description": "How often vk-seeings polls for bookshelf changes (30s; bookshelf rarely changes).",
+          "danger": "low",
+          "min": "5000",
+          "max": "300000",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-seeings.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-seeings.coffee.disabled)"
+        },
+        {
+          "key": "calendar.refreshFrequency_ms",
+          "type": "int",
+          "current": "900000",
+          "description": "How often vk-calendar-helper.sh is re-run to fetch events (15 min).",
+          "danger": "low",
+          "min": "60000",
+          "max": "3600000",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-calendar.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-calendar.coffee.disabled)"
+        },
+        {
+          "key": "pomo.focus_duration_min",
+          "type": "int",
+          "current": "25",
+          "description": "Default Pomodoro focus session length in minutes; stored in localStorage, changeable in-widget.",
+          "danger": "low",
+          "min": "5",
+          "max": "90",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-pomo.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-pomo.coffee.disabled)"
+        },
+        {
+          "key": "pomo.short_break_min",
+          "type": "int",
+          "current": "5",
+          "description": "Default short break duration in minutes.",
+          "danger": "low",
+          "min": "1",
+          "max": "30",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-pomo.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-pomo.coffee.disabled)"
+        },
+        {
+          "key": "pomo.long_break_min",
+          "type": "int",
+          "current": "15",
+          "description": "Default long break duration in minutes.",
+          "danger": "low",
+          "min": "5",
+          "max": "60",
+          "file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-pomo.coffee.disabled",
+          "editable": false,
+          "origin": "read-only (vk-pomo.coffee.disabled)"
+        },
+        {
+          "key": "wallpaper.rotate_interval_seconds",
+          "type": "int",
+          "current": "1800",
+          "description": "LaunchAgent StartInterval for wallpaper rotation (30 min); edit the plist to change.",
+          "danger": "low",
+          "min": "300",
+          "max": "86400",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.wallpaper-rotate.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.wallpaper-rotate.plist)"
+        },
+        {
+          "key": "guardian.throttle_interval_seconds",
+          "type": "int",
+          "current": "60",
+          "description": "ThrottleInterval for the ubersicht-autostart LaunchAgent \u2014 minimum gap between \u00dcbersicht restarts.",
+          "danger": "medium",
+          "min": "10",
+          "max": "600",
+          "file": "/Users/casterly/Library/LaunchAgents/com.casterly.ubersicht-autostart.plist",
+          "editable": false,
+          "origin": "read-only (com.casterly.ubersicht-autostart.plist)"
+        }
+      ],
+      "actions": [
+        {
+          "id": "refresh-all",
+          "label": "Refresh all widgets",
+          "command": "osascript -e 'tell application \"\u00dcbersicht\" to refresh all widgets'",
+          "danger": "low",
+          "description": "Triggers \u00dcbersicht to re-run all widget commands and re-render."
+        },
+        {
+          "id": "refresh-dock",
+          "label": "Refresh dock widget only",
+          "command": "osascript -e 'tell application \"\u00dcbersicht\" to refresh widget id \"vk-dock-coffee\"'",
+          "danger": "low",
+          "description": "Reloads only the vk-dock widget without disturbing others."
+        },
+        {
+          "id": "restart-ubersicht",
+          "label": "Restart \u00dcbersicht",
+          "command": "osascript -e 'quit app \"\u00dcbersicht\"' && sleep 2 && open -a \u00dcbersicht",
+          "danger": "medium",
+          "description": "Fully quits and relaunches \u00dcbersicht; clears all in-memory widget state."
+        },
+        {
+          "id": "tail-debug",
+          "label": "Tail live debug dump",
+          "command": "tail -40 /tmp/vk-debug.txt",
+          "danger": "low",
+          "description": "Streams the orchestrator's diagnostic dump (version, accent, widget positions)."
+        },
+        {
+          "id": "tail-ubersicht-log",
+          "label": "Tail \u00dcbersicht log",
+          "command": "tail -40 /tmp/ubersicht.log",
+          "danger": "low",
+          "description": "Streams \u00dcbersicht stdout/stderr (widget errors, shell failures)."
+        },
+        {
+          "id": "tail-guardian-log",
+          "label": "Tail guardian autostart log",
+          "command": "tail -40 /tmp/ubersicht-autostart.log",
+          "danger": "low",
+          "description": "Streams the ubersicht-autostart LaunchAgent log."
+        },
+        {
+          "id": "tail-wallpaper-log",
+          "label": "Tail wallpaper-rotate log",
+          "command": "tail -40 /tmp/wallpaper-rotate.log",
+          "danger": "low",
+          "description": "Streams the wallpaper rotation LaunchAgent log."
+        },
+        {
+          "id": "open-widget-dir",
+          "label": "Open widget directory",
+          "command": "open '/Users/casterly/Library/Application Support/\u00dcbersicht/widgets'",
+          "danger": "low",
+          "description": "Opens the live widget folder in Finder (symlinked to dev repo widgets/)."
+        },
+        {
+          "id": "open-drag-config",
+          "label": "Edit orchestrator (vk-_drag)",
+          "command": "open '/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled'",
+          "danger": "medium",
+          "description": "Opens the layout/theme orchestrator for editing; bump VERSION after changes."
+        },
+        {
+          "id": "open-dock-config",
+          "label": "Edit dock widget",
+          "command": "open '/Users/casterly/Documents/Dev/vk-theme/widgets/vk-dock.coffee'",
+          "danger": "medium",
+          "description": "Opens vk-dock.coffee (the only active non-orchestrator widget) for editing."
+        },
+        {
+          "id": "clear-slow-cache",
+          "label": "Clear stats slow cache",
+          "command": "rm -f /tmp/vk-stats-slow.cache",
+          "danger": "low",
+          "description": "Forces vk-stats-helper.sh to re-fetch battery cycles/condition/wifi on next tick."
+        },
+        {
+          "id": "check-ubersicht-pid",
+          "label": "Check \u00dcbersicht PID",
+          "command": "pgrep -fl 'Uebersicht|\u00dcbersicht'",
+          "danger": "low",
+          "description": "Returns PIDs of running \u00dcbersicht processes."
+        },
+        {
+          "id": "guardian-status",
+          "label": "Guardian LaunchAgent status",
+          "command": "launchctl list com.casterly.ubersicht-autostart",
+          "danger": "low",
+          "description": "Shows PID and last-exit status of the ubersicht-autostart guardian agent."
+        },
+        {
+          "id": "wallpaper-status",
+          "label": "Wallpaper rotate status",
+          "command": "launchctl list com.casterly.wallpaper-rotate",
+          "danger": "low",
+          "description": "Shows status of the wallpaper rotation LaunchAgent."
+        },
+        {
+          "id": "rotate-wallpaper-now",
+          "label": "Rotate wallpaper now",
+          "command": "zsh /Users/casterly/Documents/Dev/vk-theme/rotate-wallpaper.sh",
+          "danger": "low",
+          "description": "Immediately triggers a wallpaper rotation without waiting for the 30-min interval."
+        },
+        {
+          "id": "test-weather-helper",
+          "label": "Test weather helper output",
+          "command": "python3 '/Users/casterly/Library/Application Support/\u00dcbersicht/widgets/vk-clockweather-helper.py'",
+          "danger": "low",
+          "description": "Runs the weather helper and prints its pipe-delimited output to verify API connectivity."
+        },
+        {
+          "id": "test-nowplaying",
+          "label": "Test now-playing CLI",
+          "command": "/usr/local/bin/nowplaying-cli get --json title artist",
+          "danger": "low",
+          "description": "Tests the music data source; should return JSON with title/artist if browser media is active."
+        },
+        {
+          "id": "view-debug-dump",
+          "label": "View current debug dump",
+          "command": "cat /tmp/vk-debug.txt",
+          "danger": "low",
+          "description": "Shows the most-recently-written orchestrator debug snapshot (version, accent, widget layout)."
+        }
+      ],
+      "state_files": [
+        "/tmp/vk-debug.txt \u2014 orchestrator diagnostic dump (version, accent, widget positions, screen mode)",
+        "/tmp/ubersicht.log \u2014 \u00dcbersicht stdout/stderr for all widgets",
+        "/tmp/ubersicht-autostart.log \u2014 guardian LaunchAgent log",
+        "/tmp/wallpaper-rotate.log \u2014 wallpaper rotation LaunchAgent log",
+        "$TMPDIR/vk-stats-slow.cache \u2014 5-min TTL cache for slow battery/wifi fields (written by vk-stats-helper.sh)",
+        "/tmp/vk-dock-baseline.err \u2014 dock baseline script errors",
+        "localStorage:vk-pomo-state-v2 \u2014 Pomodoro timer state (phase, remaining, cycleIdx) persisted in \u00dcbersicht WebKit",
+        "localStorage:vk-pomo-history \u2014 per-day focusMin and distractions log",
+        "localStorage:vk-todo-tasks-v2 \u2014 todo list items",
+        "localStorage:vk-todo-filter \u2014 active filter state for todo widget",
+        "localStorage:vk-todo-streak \u2014 todo completion streak",
+        "localStorage:vk-quote-idx \u2014 last-shown quote index"
+      ],
+      "logs": [
+        "/tmp/ubersicht.log",
+        "/tmp/ubersicht-autostart.log",
+        "/tmp/wallpaper-rotate.log",
+        "/tmp/vk-debug.txt"
+      ],
+      "launchd": {
+        "label": "com.casterly.ubersicht-autostart",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.ubersicht-autostart.plist",
+        "schedule": "KeepAlive=true, RunAtLoad=true, ThrottleInterval=60s \u2014 relaunches \u00dcbersicht if not running",
+        "status_cmd": "launchctl list com.casterly.ubersicht-autostart"
+      },
+      "status_signal": "Run `pgrep -fl 'Uebersicht|\u00dcbersicht'` \u2014 a non-empty result means \u00dcbersicht is live. Corroborate with `launchctl list com.casterly.ubersicht-autostart` (PID column non-dash = guardian running). Secondary check: `stat /tmp/vk-debug.txt` \u2014 mtime within last 5 minutes means the orchestrator is actively writing.",
+      "config_file": "/Users/casterly/Documents/Dev/vk-theme/widgets/vk-_drag.coffee.disabled",
+      "notes": "Active widgets (non-.disabled): vk-dock.coffee only \u2014 it is the sole \u00dcbersicht-polled widget. All rail widgets (vk-stats, vk-music, vk-pomo, vk-github, vk-todo, vk-calendar, vk-seeings, vk-quote, vk-clockweather) have .disabled suffix and are loaded via the orchestrator's rail CSS injection, not as independent \u00dcbersicht widgets. The install symlinks widgets/ to ~/Library/Application Support/\u00dcbersicht/widgets, so editing either path is live. The slow-cache path uses $TMPDIR which resolves to /private/tmp/&lt;uid&gt;/ at runtime (not /tmp directly).",
+      "launchd_installed": true
+    },
+    {
+      "name": "vibewall",
+      "display": "vibewall",
+      "kind": "widget",
+      "root": "",
+      "purpose": "Recomputes and applies an ambient wallpaper every 2 minutes.",
+      "self_evolution": "none",
+      "config_file": "",
+      "launchd": {
+        "label": "com.casterly.vibewall",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.vibewall.plist",
+        "schedule": "every 120s",
+        "status_cmd": "launchctl list | grep com.casterly.vibewall"
+      },
+      "launchd_installed": true,
+      "logs": [
+        "/Users/casterly/Documents/Dev/vibewall/launchd.out.log"
+      ],
+      "state_files": [],
+      "status_signal": "launchctl list | grep com.casterly.vibewall",
+      "settings": [],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Load daemon",
+          "command": "launchctl load ~/Library/LaunchAgents/com.casterly.vibewall.plist",
+          "danger": "low",
+          "description": "Start vibewall."
+        },
+        {
+          "id": "stop",
+          "label": "Unload daemon",
+          "command": "launchctl unload ~/Library/LaunchAgents/com.casterly.vibewall.plist",
+          "danger": "low",
+          "description": "Stop vibewall."
+        },
+        {
+          "id": "tail",
+          "label": "Tail log",
+          "command": "tail -40 /Users/casterly/Documents/Dev/vibewall/launchd.out.log",
+          "danger": "low",
+          "description": "Recent output."
+        },
+        {
+          "id": "open",
+          "label": "Reveal source",
+          "command": "open ~/Documents/Dev/vibewall",
+          "danger": "low",
+          "description": "Open vibewall."
+        }
+      ]
+    },
+    {
+      "name": "wallpaper-rotate",
+      "display": "wallpaper-rotate",
+      "kind": "widget",
+      "root": "",
+      "purpose": "Rotates the vk-theme wallpaper set every 30 minutes.",
+      "self_evolution": "none",
+      "config_file": "",
+      "launchd": {
+        "label": "com.casterly.wallpaper-rotate",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.wallpaper-rotate.plist",
+        "schedule": "every 1800s",
+        "status_cmd": "launchctl list | grep com.casterly.wallpaper-rotate"
+      },
+      "launchd_installed": true,
+      "logs": [
+        "/tmp/wallpaper-rotate.log"
+      ],
+      "state_files": [],
+      "status_signal": "launchctl list | grep com.casterly.wallpaper-rotate",
+      "settings": [],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Load daemon",
+          "command": "launchctl load ~/Library/LaunchAgents/com.casterly.wallpaper-rotate.plist",
+          "danger": "low",
+          "description": "Start wallpaper-rotate."
+        },
+        {
+          "id": "stop",
+          "label": "Unload daemon",
+          "command": "launchctl unload ~/Library/LaunchAgents/com.casterly.wallpaper-rotate.plist",
+          "danger": "low",
+          "description": "Stop wallpaper-rotate."
+        },
+        {
+          "id": "tail",
+          "label": "Tail log",
+          "command": "tail -40 /tmp/wallpaper-rotate.log",
+          "danger": "low",
+          "description": "Recent output."
+        }
+      ]
+    },
+    {
+      "name": "ubersicht-autostart",
+      "display": "\u00dcbersicht autostart",
+      "kind": "widget",
+      "root": "",
+      "purpose": "Relaunches \u00dcbersicht (the vk-theme HUD host) whenever it is not running.",
+      "self_evolution": "none",
+      "config_file": "",
+      "launchd": {
+        "label": "com.casterly.ubersicht-autostart",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.ubersicht-autostart.plist",
+        "schedule": "RunAtLoad + KeepAlive",
+        "status_cmd": "launchctl list | grep com.casterly.ubersicht-autostart"
+      },
+      "launchd_installed": true,
+      "logs": [
+        "/tmp/ubersicht-autostart.log"
+      ],
+      "state_files": [],
+      "status_signal": "launchctl list | grep com.casterly.ubersicht-autostart",
+      "settings": [],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Load daemon",
+          "command": "launchctl load ~/Library/LaunchAgents/com.casterly.ubersicht-autostart.plist",
+          "danger": "low",
+          "description": "Start \u00dcbersicht autostart."
+        },
+        {
+          "id": "stop",
+          "label": "Unload daemon",
+          "command": "launchctl unload ~/Library/LaunchAgents/com.casterly.ubersicht-autostart.plist",
+          "danger": "low",
+          "description": "Stop \u00dcbersicht autostart."
+        },
+        {
+          "id": "tail",
+          "label": "Tail log",
+          "command": "tail -40 /tmp/ubersicht-autostart.log",
+          "danger": "low",
+          "description": "Recent output."
+        },
+        {
+          "id": "refresh",
+          "label": "Refresh HUD",
+          "command": "osascript -e 'tell application \"\u00dcbersicht\" to refresh'",
+          "danger": "low",
+          "description": "Reload all widgets."
+        }
+      ]
+    },
+    {
+      "name": "fix-display",
+      "display": "fix-display",
+      "kind": "daemon",
+      "root": "",
+      "purpose": "Re-applies the preferred display configuration at login.",
+      "self_evolution": "none",
+      "config_file": "",
+      "launchd": {
+        "label": "com.casterly.fix-display",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.fix-display.plist",
+        "schedule": "RunAtLoad",
+        "status_cmd": "launchctl list | grep com.casterly.fix-display"
+      },
+      "launchd_installed": true,
+      "logs": [
+        "/tmp/fix-display.log"
+      ],
+      "state_files": [],
+      "status_signal": "launchctl list | grep com.casterly.fix-display",
+      "settings": [],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Load daemon",
+          "command": "launchctl load ~/Library/LaunchAgents/com.casterly.fix-display.plist",
+          "danger": "low",
+          "description": "Start fix-display."
+        },
+        {
+          "id": "stop",
+          "label": "Unload daemon",
+          "command": "launchctl unload ~/Library/LaunchAgents/com.casterly.fix-display.plist",
+          "danger": "low",
+          "description": "Stop fix-display."
+        },
+        {
+          "id": "tail",
+          "label": "Tail log",
+          "command": "tail -40 /tmp/fix-display.log",
+          "danger": "low",
+          "description": "Recent output."
+        }
+      ]
+    },
+    {
+      "name": "fix-macbook-display",
+      "display": "fix-macbook-display",
+      "kind": "daemon",
+      "root": "",
+      "purpose": "Watches WindowServer prefs and corrects the MacBook panel mode when it changes.",
+      "self_evolution": "none",
+      "config_file": "",
+      "launchd": {
+        "label": "com.casterly.fix-macbook-display",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.fix-macbook-display.plist",
+        "schedule": "watch WindowServer prefs",
+        "status_cmd": "launchctl list | grep com.casterly.fix-macbook-display"
+      },
+      "launchd_installed": true,
+      "logs": [
+        "/tmp/fix-macbook-display.log"
+      ],
+      "state_files": [],
+      "status_signal": "launchctl list | grep com.casterly.fix-macbook-display",
+      "settings": [],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Load daemon",
+          "command": "launchctl load ~/Library/LaunchAgents/com.casterly.fix-macbook-display.plist",
+          "danger": "low",
+          "description": "Start fix-macbook-display."
+        },
+        {
+          "id": "stop",
+          "label": "Unload daemon",
+          "command": "launchctl unload ~/Library/LaunchAgents/com.casterly.fix-macbook-display.plist",
+          "danger": "low",
+          "description": "Stop fix-macbook-display."
+        },
+        {
+          "id": "tail",
+          "label": "Tail log",
+          "command": "tail -40 /tmp/fix-macbook-display.log",
+          "danger": "low",
+          "description": "Recent output."
+        }
+      ]
+    },
+    {
+      "name": "speaker-keepalive",
+      "display": "speaker-keepalive",
+      "kind": "daemon",
+      "root": "",
+      "purpose": "Keeps the audio output awake so the first sound is never clipped.",
+      "self_evolution": "none",
+      "config_file": "",
+      "launchd": {
+        "label": "com.casterly.speaker-keepalive",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.speaker-keepalive.plist",
+        "schedule": "RunAtLoad + KeepAlive",
+        "status_cmd": "launchctl list | grep com.casterly.speaker-keepalive"
+      },
+      "launchd_installed": true,
+      "logs": [
+        "/Users/casterly/.cache/speaker-keepalive.out"
+      ],
+      "state_files": [],
+      "status_signal": "launchctl list | grep com.casterly.speaker-keepalive",
+      "settings": [],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Load daemon",
+          "command": "launchctl load ~/Library/LaunchAgents/com.casterly.speaker-keepalive.plist",
+          "danger": "low",
+          "description": "Start speaker-keepalive."
+        },
+        {
+          "id": "stop",
+          "label": "Unload daemon",
+          "command": "launchctl unload ~/Library/LaunchAgents/com.casterly.speaker-keepalive.plist",
+          "danger": "low",
+          "description": "Stop speaker-keepalive."
+        },
+        {
+          "id": "tail",
+          "label": "Tail log",
+          "command": "tail -40 /Users/casterly/.cache/speaker-keepalive.out",
+          "danger": "low",
+          "description": "Recent output."
+        }
+      ]
+    },
+    {
+      "name": "claude-tty-keepalive",
+      "display": "claude-tty-keepalive",
+      "kind": "daemon",
+      "root": "",
+      "purpose": "Holds a TTY open so long Claude Code sessions are not reaped.",
+      "self_evolution": "none",
+      "config_file": "",
+      "launchd": {
+        "label": "com.casterly.claude-tty-keepalive",
+        "plist_path": "/Users/casterly/Library/LaunchAgents/com.casterly.claude-tty-keepalive.plist",
+        "schedule": "RunAtLoad + KeepAlive",
+        "status_cmd": "launchctl list | grep com.casterly.claude-tty-keepalive"
+      },
+      "launchd_installed": true,
+      "logs": [
+        "/tmp/claude-tty-keepalive.log"
+      ],
+      "state_files": [],
+      "status_signal": "launchctl list | grep com.casterly.claude-tty-keepalive",
+      "settings": [],
+      "actions": [
+        {
+          "id": "start",
+          "label": "Load daemon",
+          "command": "launchctl load ~/Library/LaunchAgents/com.casterly.claude-tty-keepalive.plist",
+          "danger": "low",
+          "description": "Start claude-tty-keepalive."
+        },
+        {
+          "id": "stop",
+          "label": "Unload daemon",
+          "command": "launchctl unload ~/Library/LaunchAgents/com.casterly.claude-tty-keepalive.plist",
+          "danger": "low",
+          "description": "Stop claude-tty-keepalive."
+        },
+        {
+          "id": "tail",
+          "label": "Tail log",
+          "command": "tail -40 /tmp/claude-tty-keepalive.log",
+          "danger": "low",
+          "description": "Recent output."
+        }
+      ]
+    },
+    {
+      "name": "project-fleet",
+      "display": "Project Fleet",
+      "kind": "project",
+      "root": "/Users/casterly/Documents/Dev",
+      "purpose": "Secondary project fleet: emergency-ai (FastAPI SSE emergency-response backend + offline PWA), realm (Three.js dragon-flight game), approver and emergency-ai-pwa (not present on disk).",
+      "self_evolution": "none",
+      "notes": "emergency-ai (/Users/casterly/Documents/Dev/emergency-ai): FastAPI service, Fly.io deploy-ready (fly.toml: region=sjc, min_machines=1, auto_stop=true, hard concurrency limit=200), Postgres+Redis+pgvector stack, offline PWA at docs/. Key env vars: ANTHROPIC_API_KEY (required), RATE_LIMIT_RPM (default 100), EMERGENCY_AI_NO_AUTH (0/1), RAG_ENABLED (0/1), EMERGENCY_AI_MOCK (0/1), DATABASE_URL, REDIS_URL, PORT (default 8080). Model hardcoded in src/emergency_ai/core/client.py as MODEL=\"claude-haiku-4-5-20251001\", MAX_TOKENS=600, TIMEOUT_S=5.0. Not currently running locally (Docker Compose / Fly.io deployment target). | realm (/Users/casterly/Documents/Dev/realm): Three.js dragon-flight game (Vite build, base=/realm/). All tunable numbers in src/constants.js: RENDER (PIXEL_RATIO_CAP=1.5, FPS_DEFAULT=60, FPS_COOL=30, MAX_PARTICLES=512, TRI_BUDGET=80000), FLIGHT physics (SPEED_CRUISE=42, SPEED_MAX=86, GRAVITY=9.8, DRAG=0.00045 etc.), ENERGY (MAX=100, DRAIN rates), SCORE multipliers, PLAY (RING_RADIUS=13, FIRE_RANGE=90, FOE_SPACING per zone), 3 ZONES (dawnreach/mistral/aurora-crown, each with full palette+fog+lighting). No launchd, no daemon. Dev server: cd /Users/casterly/Documents/Dev/realm && npm run dev. | emergency-ai-pwa and approver: directories not present on disk as of scan.",
+      "settings": [
+        {
+          "key": "emergency-ai.MODEL",
+          "type": "string",
+          "current": "claude-haiku-4-5-20251001",
+          "description": "Anthropic model used for emergency response inference (hardcoded in src/emergency_ai/core/client.py)",
+          "file": "/Users/casterly/Documents/Dev/emergency-ai/src/emergency_ai/core/client.py",
+          "danger": "high",
+          "editable": false,
+          "origin": "read-only (client.py)"
+        },
+        {
+          "key": "emergency-ai.MAX_TOKENS",
+          "type": "int",
+          "current": "600",
+          "description": "Max tokens per inference response; increase for longer action steps, costs more",
+          "file": "/Users/casterly/Documents/Dev/emergency-ai/src/emergency_ai/core/client.py",
+          "min": "100",
+          "max": "4096",
+          "danger": "medium",
+          "editable": false,
+          "origin": "read-only (client.py)"
+        },
+        {
+          "key": "emergency-ai.TIMEOUT_S",
+          "type": "float",
+          "current": "5.0",
+          "description": "Hard timeout in seconds for each model inference call",
+          "file": "/Users/casterly/Documents/Dev/emergency-ai/src/emergency_ai/core/client.py",
+          "min": "1.0",
+          "max": "30.0",
+          "danger": "medium",
+          "editable": false,
+          "origin": "read-only (client.py)"
+        },
+        {
+          "key": "emergency-ai.RATE_LIMIT_RPM",
+          "type": "int",
+          "current": "100",
+          "description": "Requests per minute per API key enforced via Redis sliding window",
+          "file": "/Users/casterly/Documents/Dev/emergency-ai/.env.example",
+          "min": "1",
+          "max": "10000",
+          "danger": "high",
+          "editable": false,
+          "origin": "read-only (.env.example)"
+        },
+        {
+          "key": "emergency-ai.EMERGENCY_AI_NO_AUTH",
+          "type": "enum",
+          "current": "0",
+          "description": "Bypass API key validation entirely (set 1 for local dev, never in production)",
+          "file": "/Users/casterly/Documents/Dev/emergency-ai/.env.example",
+          "options": [
+            "0",
+            "1"
+          ],
+          "danger": "high",
+          "editable": false,
+          "origin": "read-only (.env.example)"
+        },
+        {
+          "key": "emergency-ai.RAG_ENABLED",
+          "type": "enum",
+          "current": "0",
+          "description": "Enable pgvector RAG retrieval augmentation; requires DATABASE_URL + embedding model loaded",
+          "file": "/Users/casterly/Documents/Dev/emergency-ai/.env.example",
+          "options": [
+            "0",
+            "1"
+          ],
+          "danger": "medium",
+          "editable": false,
+          "origin": "read-only (.env.example)"
+        },
+        {
+          "key": "emergency-ai.EMERGENCY_AI_MOCK",
+          "type": "enum",
+          "current": "0",
+          "description": "Use MockProvider instead of real Anthropic calls (for testing without API key)",
+          "file": "/Users/casterly/Documents/Dev/emergency-ai/src/emergency_ai/api/server.py",
+          "options": [
+            "0",
+            "1"
+          ],
+          "danger": "low",
+          "editable": false,
+          "origin": "read-only (server.py)"
+        },
+        {
+          "key": "emergency-ai.PORT",
+          "type": "int",
+          "current": "8080",
+          "description": "HTTP port the uvicorn server listens on (env: PORT or EMERGENCY_AI_PORT)",
+          "file": "/Users/casterly/Documents/Dev/emergency-ai/.env.example",
+          "min": "1024",
+          "max": "65535",
+          "danger": "low",
+          "editable": false,
+          "origin": "read-only (.env.example)"
+        },
+        {
+          "key": "emergency-ai.fly.min_machines_running",
+          "type": "int",
+          "current": "1",
+          "description": "Minimum Fly.io machines kept warm; 0 means cold-start on every request",
+          "file": "/Users/casterly/Documents/Dev/emergency-ai/fly.toml",
+          "min": "0",
+          "max": "10",
+          "danger": "high",
+          "editable": false,
+          "origin": "default (not in fly.toml)"
+        },
+        {
+          "key": "emergency-ai.fly.hard_limit",
+          "type": "int",
+          "current": "200",
+          "description": "Fly.io concurrent request hard cap; requests above this are rejected",
+          "file": "/Users/casterly/Documents/Dev/emergency-ai/fly.toml",
+          "min": "10",
+          "max": "1000",
+          "danger": "medium",
+          "editable": false,
+          "origin": "default (not in fly.toml)"
+        },
+        {
+          "key": "realm.RENDER.PIXEL_RATIO_CAP",
+          "type": "float",
+          "current": "1.5",
+          "description": "WebGL pixel ratio cap; lower = cooler GPU, less crisp",
+          "file": "/Users/casterly/Documents/Dev/realm/src/constants.js",
+          "min": "0.5",
+          "max": "3.0",
+          "danger": "low",
+          "editable": false,
+          "origin": "read-only (constants.js)"
+        },
+        {
+          "key": "realm.RENDER.FPS_DEFAULT",
+          "type": "int",
+          "current": "60",
+          "description": "Target frame rate in normal play mode",
+          "file": "/Users/casterly/Documents/Dev/realm/src/constants.js",
+          "min": "15",
+          "max": "120",
+          "danger": "low",
+          "editable": false,
+          "origin": "read-only (constants.js)"
+        },
+        {
+          "key": "realm.RENDER.FPS_COOL",
+          "type": "int",
+          "current": "30",
+          "description": "Frame rate cap in thermal-cool mode; halves GPU/CPU load",
+          "file": "/Users/casterly/Documents/Dev/realm/src/constants.js",
+          "min": "10",
+          "max": "60",
+          "danger": "low",
+          "editable": false,
+          "origin": "read-only (constants.js)"
+        },
+        {
+          "key": "realm.RENDER.MAX_PARTICLES",
+          "type": "int",
+          "current": "512",
+          "description": "Hard ceiling on shared particle pool; lower to reduce GPU thermal load",
+          "file": "/Users/casterly/Documents/Dev/realm/src/constants.js",
+          "min": "64",
+          "max": "2048",
+          "danger": "low",
+          "editable": false,
+          "origin": "read-only (constants.js)"
+        },
+        {
+          "key": "realm.FLIGHT.SPEED_MAX",
+          "type": "float",
+          "current": "86",
+          "description": "Maximum dragon airspeed in m/s (world units)",
+          "file": "/Users/casterly/Documents/Dev/realm/src/constants.js",
+          "min": "40",
+          "max": "200",
+          "danger": "low",
+          "editable": false,
+          "origin": "read-only (constants.js)"
+        },
+        {
+          "key": "realm.ENERGY.DRAIN_PASSIVE",
+          "type": "float",
+          "current": "1.9",
+          "description": "Passive energy drain per second at cruise; higher = harder game",
+          "file": "/Users/casterly/Documents/Dev/realm/src/constants.js",
+          "min": "0.0",
+          "max": "10.0",
+          "danger": "low",
+          "editable": false,
+          "origin": "read-only (constants.js)"
+        },
+        {
+          "key": "realm.PLAY.FOE_SPACING",
+          "type": "list",
+          "current": "[180, 130, 90]",
+          "description": "Meters of travel between foe spawns per zone [zone0, zone1, zone2]; lower = denser enemies",
+          "file": "/Users/casterly/Documents/Dev/realm/src/constants.js",
+          "danger": "low",
+          "editable": false,
+          "origin": "read-only (constants.js)"
+        }
+      ],
+      "actions": [
+        {
+          "id": "emergency-ai-start-docker",
+          "label": "Start emergency-ai (Docker Compose)",
+          "command": "cd /Users/casterly/Documents/Dev/emergency-ai && docker-compose up -d",
+          "danger": "medium"
+        },
+        {
+          "id": "emergency-ai-stop-docker",
+          "label": "Stop emergency-ai (Docker Compose)",
+          "command": "cd /Users/casterly/Documents/Dev/emergency-ai && docker-compose down",
+          "danger": "low"
+        },
+        {
+          "id": "emergency-ai-logs",
+          "label": "Tail emergency-ai app logs",
+          "command": "cd /Users/casterly/Documents/Dev/emergency-ai && docker-compose logs -f app",
+          "danger": "low"
+        },
+        {
+          "id": "emergency-ai-health",
+          "label": "Health check emergency-ai",
+          "command": "curl -fsSL http://localhost:8080/health",
+          "danger": "low"
+        },
+        {
+          "id": "emergency-ai-run-local",
+          "label": "Run emergency-ai locally (no Docker)",
+          "command": "cd /Users/casterly/Documents/Dev/emergency-ai && .venv/bin/python -m emergency_ai.api.server",
+          "danger": "medium"
+        },
+        {
+          "id": "emergency-ai-open-config",
+          "label": "Open emergency-ai env config",
+          "command": "open /Users/casterly/Documents/Dev/emergency-ai/.env.example",
+          "danger": "low"
+        },
+        {
+          "id": "realm-dev",
+          "label": "Start realm dev server",
+          "command": "cd /Users/casterly/Documents/Dev/realm && npm run dev",
+          "danger": "low"
+        },
+        {
+          "id": "realm-build",
+          "label": "Build realm for production",
+          "command": "cd /Users/casterly/Documents/Dev/realm && npm run build",
+          "danger": "low"
+        },
+        {
+          "id": "realm-open-constants",
+          "label": "Open realm constants (all tunable numbers)",
+          "command": "open /Users/casterly/Documents/Dev/realm/src/constants.js",
+          "danger": "low"
+        }
+      ],
+      "status_signal": "curl -fsS http://localhost:8080/health >/dev/null 2>&1 && echo up || echo down (emergency-ai only; realm is a static build with no daemon)",
+      "state_files": [
+        "/Users/casterly/Documents/Dev/emergency-ai/.env.example \u2014 env knobs template",
+        "/Users/casterly/Documents/Dev/emergency-ai/fly.toml \u2014 Fly.io deployment config",
+        "/Users/casterly/Documents/Dev/emergency-ai/src/emergency_ai/core/client.py \u2014 MODEL/MAX_TOKENS/TIMEOUT_S constants",
+        "/Users/casterly/Documents/Dev/realm/src/constants.js \u2014 all realm tunable numbers"
+      ]
+    }
+  ]
+}

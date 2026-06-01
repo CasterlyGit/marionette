@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>✦ Marionette — control room</title>
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="brand">
+        <span class="mark">✦</span>
+        <h1>Marionette</h1>
+        <span class="sub">control room · the self-evolving stack</span>
+      </div>
+      <div class="pulse-bar" id="pulse"></div>
+    </header>
+    <main>
+      <nav class="rail" id="rail"></nav>
+      <section class="stage">
+        <div class="strings"><svg id="strings" preserveAspectRatio="none"></svg></div>
+        <div class="detail" id="detail">
+          <div class="empty">loading the stack…</div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div id="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
