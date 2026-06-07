@@ -29,9 +29,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
+try:
+    import yaml as _yaml
+except ModuleNotFoundError:
+    _yaml = None
+
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 REGISTRY_PATH = ROOT / "registry.json"
+CASTER_REGISTRY = Path.home() / ".caster" / "registry.yaml"
+CASTER_BUS = Path.home() / ".caster" / "bus" / "events.jsonl"
 
 # --- toml read/write (stdlib 3.11+ tomllib for read; tomli/tomli_w fallback) --
 try:
@@ -273,6 +280,84 @@ def tail_log(system, lines) -> dict:
     return {"ok": True, "logs": out}
 
 
+# --------------------------------------------------------- caster organs --------
+# Organ role → display category
+_ROLE_ORDER = ["brain", "brainstem", "heart", "liver", "ears", "eyes", "immune", "face-deep", "face-ambient", "skin"]
+
+def load_caster_registry() -> dict:
+    if not CASTER_REGISTRY.exists():
+        return {}
+    if _yaml:
+        try:
+            with open(CASTER_REGISTRY) as f:
+                return _yaml.safe_load(f) or {}
+        except Exception:
+            pass
+    # fallback: return empty — yaml unavailable
+    return {}
+
+
+def check_organ_health(health_cmd: str) -> str:
+    """Run the health command. Returns 'alive' / 'dead' / 'unknown'."""
+    if not health_cmd or health_cmd in ("hooks",):
+        return "unknown"
+    try:
+        r = subprocess.run(
+            health_cmd, shell=True, capture_output=True, timeout=4
+        )
+        return "alive" if r.returncode == 0 else "dead"
+    except Exception:
+        return "unknown"
+
+
+def caster_organs_status() -> list:
+    """Return list of organ dicts with live health."""
+    reg = load_caster_registry()
+    organs_raw = reg.get("organs", {})
+    result = []
+    for name, info in organs_raw.items():
+        role = info.get("role", "")
+        if role == "retired":
+            continue
+        health_cmd = info.get("health", "")
+        state = check_organ_health(health_cmd)
+        result.append({
+            "name": name,
+            "role": role,
+            "repo": info.get("repo", ""),
+            "aliases": info.get("aliases", []),
+            "state": state,
+        })
+    # sort by role order
+    def _rank(o):
+        try:
+            return _ROLE_ORDER.index(o["role"])
+        except ValueError:
+            return 99
+    result.sort(key=_rank)
+    return result
+
+
+def caster_bus_tail(n: int = 40) -> list:
+    """Return last n events from the bus as dicts."""
+    if not CASTER_BUS.exists():
+        return []
+    try:
+        lines = CASTER_BUS.read_text(errors="replace").splitlines()
+        tail = lines[-n:]
+        events = []
+        for line in tail:
+            line = line.strip()
+            if line:
+                try:
+                    events.append(json.loads(line))
+                except Exception:
+                    pass
+        return events
+    except Exception:
+        return []
+
+
 # ------------------------------------------------------------------- http ------
 class Handler(BaseHTTPRequestHandler):
     def _send(self, code, body, ctype="application/json"):
@@ -302,6 +387,11 @@ class Handler(BaseHTTPRequestHandler):
             system = (qs.get("system") or [""])[0]
             lines = int((qs.get("lines") or ["120"])[0])
             return self._send(200, tail_log(system, lines))
+        if path == "/api/caster/organs":
+            return self._send(200, caster_organs_status())
+        if path == "/api/caster/bus":
+            n = int((qs.get("n") or ["60"])[0])
+            return self._send(200, caster_bus_tail(n))
         return self._serve_static(path)
 
     def do_POST(self):
@@ -316,10 +406,31 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, apply_setting(body.get("system"), body.get("key"), body.get("value")))
         if u.path == "/api/action":
             return self._send(200, run_action(body.get("system"), body.get("action")))
+        if u.path == "/api/caster/run":
+            intent = (body.get("intent") or "").strip()
+            if not intent:
+                return self._send(400, {"ok": False, "error": "intent required"})
+            try:
+                proc = subprocess.run(
+                    ["caster", intent],
+                    capture_output=True, text=True, timeout=10
+                )
+                return self._send(200, {
+                    "ok": proc.returncode == 0,
+                    "stdout": proc.stdout[-2000:],
+                    "stderr": proc.stderr[-2000:],
+                })
+            except FileNotFoundError:
+                return self._send(503, {"ok": False, "error": "caster CLI not found"})
+            except subprocess.TimeoutExpired:
+                return self._send(200, {"ok": True, "stdout": "dispatched (async)", "stderr": ""})
+            except Exception as e:
+                return self._send(500, {"ok": False, "error": str(e)})
         return self._send(404, {"ok": False, "error": "not found"})
 
     def _serve_static(self, path):
-        rel = "index.html" if path in ("/", "") else path.lstrip("/")
+        # SPA routes: serve index.html for any non-asset path
+        rel = "index.html" if path in ("/", "", "/control") else path.lstrip("/")
         # prevent traversal
         target = (WEB / rel).resolve()
         if not str(target).startswith(str(WEB.resolve())) or not target.exists():

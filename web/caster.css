@@ -1,0 +1,314 @@
+/* ✦ CASTER — MEET CASTER hero   matte black · cyan neon · living organism map */
+
+:root {
+  --bg:        #0a0a0f;
+  --bg-2:      #0d0d14;
+  --panel:     rgba(18, 18, 28, 0.80);
+  --line:      rgba(0, 229, 255, 0.10);
+  --line-2:    rgba(0, 229, 255, 0.22);
+  --ink:       #d8eaef;
+  --ink-dim:   #7ba0ad;
+  --ink-faint: #3e545d;
+  --neon:      #00e5ff;
+  --neon-b:    #00b8d4;
+  --neon-glow: rgba(0, 229, 255, 0.50);
+  --neon-glow2:rgba(0, 229, 255, 0.25);
+  --violet:    #7c6cff;
+  --amber:     #ffba49;
+  --red:       #ff5a6e;
+  --green:     #46e8b0;
+  --mono: "SF Mono", "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+  --sans: -apple-system, "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  font-family: var(--sans);
+  color: var(--ink);
+  background: var(--bg);
+}
+
+/* ─────────────────────────────────── HERO ─────────────────────────────────── */
+#hero {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+
+/* animated particle canvas — behind everything */
+#bg-canvas {
+  position: absolute; inset: 0; z-index: 0;
+  pointer-events: none;
+}
+
+/* ── wordmark ── */
+#wordmark {
+  position: absolute; top: 24px; left: 32px; z-index: 10;
+  display: flex; align-items: baseline; gap: 12px;
+}
+#wordmark .mark {
+  color: var(--neon); font-size: 22px;
+  filter: drop-shadow(0 0 14px var(--neon-glow));
+}
+#wordmark .wname {
+  font-family: var(--mono); font-size: 13px; font-weight: 700;
+  letter-spacing: 7px; color: var(--ink);
+  text-shadow: 0 0 24px var(--neon-glow2);
+}
+#wordmark .wsub {
+  font-family: var(--mono); font-size: 10px; color: var(--ink-faint);
+  letter-spacing: 2px;
+}
+
+/* ── status bar ── */
+#status-bar {
+  position: absolute; top: 24px; right: 28px; z-index: 10;
+  display: flex; align-items: center; gap: 10px;
+}
+.sb-chip {
+  font-family: var(--mono); font-size: 11px; letter-spacing: .5px;
+  padding: 6px 12px; border: 1px solid var(--line-2); border-radius: 999px;
+  background: var(--panel); color: var(--ink-dim);
+  transition: color .3s;
+}
+.sb-chip.alive { color: var(--green); border-color: rgba(70,232,176,0.30); }
+.sb-sep { width: 1px; height: 16px; background: var(--line-2); }
+.sb-link {
+  font-family: var(--mono); font-size: 11px; color: var(--neon);
+  text-decoration: none; padding: 6px 12px; border: 1px solid var(--line-2);
+  border-radius: 999px; background: var(--panel);
+  transition: border-color .2s, box-shadow .2s;
+}
+.sb-link:hover {
+  border-color: var(--neon); box-shadow: 0 0 14px var(--neon-glow2);
+}
+
+/* ── organism map (centre stage) ── */
+#organism {
+  position: absolute;
+  /* reserve 64px top for header; 140px bottom for band */
+  top: 64px; left: 0; right: 0; bottom: 140px;
+  z-index: 5;
+}
+#synapses {
+  position: absolute; inset: 0; overflow: visible;
+  pointer-events: none;
+}
+
+/* organ nodes ── */
+.organ-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  cursor: default;
+  transition: transform .18s ease;
+}
+.organ-node:hover { transform: translate(-50%, -50%) scale(1.12); }
+
+.organ-ring {
+  position: relative;
+  width: 54px; height: 54px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-2);
+  background: radial-gradient(circle at 35% 35%, rgba(0,229,255,0.07), rgba(10,10,20,0.9));
+  display: flex; align-items: center; justify-content: center;
+  transition: border-color .35s, box-shadow .35s;
+}
+/* health glow states */
+.organ-node.alive .organ-ring {
+  border-color: var(--neon);
+  box-shadow:
+    0 0 12px var(--neon-glow2),
+    inset 0 0 14px rgba(0,229,255,0.06);
+}
+.organ-node.dead .organ-ring {
+  border-color: rgba(255,90,110,0.55);
+  box-shadow: 0 0 8px rgba(255,90,110,0.20);
+}
+.organ-node.unknown .organ-ring {
+  border-color: rgba(120,160,180,0.30);
+}
+
+/* pulse ring for alive nodes */
+.organ-node.alive .organ-ring::after {
+  content: "";
+  position: absolute; inset: -8px;
+  border-radius: 50%;
+  border: 1px solid var(--neon);
+  opacity: 0;
+  animation: pulse-ring 2.8s ease-out infinite;
+}
+@keyframes pulse-ring {
+  0%   { transform: scale(.88); opacity: 0; }
+  30%  { opacity: .35; }
+  100% { transform: scale(1.3); opacity: 0; }
+}
+
+.organ-icon {
+  font-size: 20px; line-height: 1;
+  filter: drop-shadow(0 0 6px var(--neon-glow2));
+}
+.organ-node.dead  .organ-icon { filter: grayscale(60%) opacity(.5); }
+.organ-node.unknown .organ-icon { filter: grayscale(80%) opacity(.4); }
+
+.organ-label {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 1.5px;
+  text-transform: uppercase; color: var(--ink-dim);
+  text-align: center; white-space: nowrap;
+}
+.organ-node.alive .organ-label { color: var(--ink); }
+
+.organ-role {
+  font-family: var(--mono); font-size: 9px; color: var(--ink-faint);
+  letter-spacing: 1px; text-align: center;
+}
+
+/* health dot inside ring */
+.health-dot {
+  position: absolute; bottom: 4px; right: 4px;
+  width: 8px; height: 8px; border-radius: 50%;
+  border: 1.5px solid var(--bg);
+}
+.organ-node.alive   .health-dot { background: var(--green); box-shadow: 0 0 6px rgba(70,232,176,0.8); }
+.organ-node.dead    .health-dot { background: var(--red);   box-shadow: 0 0 6px rgba(255,90,110,0.6); }
+.organ-node.unknown .health-dot { background: var(--ink-faint); }
+
+/* synapse lines */
+.synapse {
+  stroke: rgba(0,229,255,0.18);
+  stroke-width: 1;
+  fill: none;
+  stroke-dasharray: 4 8;
+}
+.synapse.active {
+  stroke: rgba(0,229,255,0.55);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 6;
+  animation: synapse-flow 2.2s linear infinite;
+}
+@keyframes synapse-flow {
+  to { stroke-dashoffset: -80; }
+}
+
+/* ── bottom band ── */
+#bottom-band {
+  position: absolute; bottom: 0; left: 0; right: 0; z-index: 10;
+  height: 140px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  border-top: 1px solid var(--line);
+  background: linear-gradient(0deg, rgba(10,10,18,0.98) 0%, rgba(10,10,18,0.80) 100%);
+  backdrop-filter: blur(12px);
+}
+
+/* intent bar */
+#intent-bar {
+  padding: 14px 28px 16px;
+  border-right: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 6px;
+}
+#intent-label {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 2px;
+  text-transform: uppercase; color: var(--ink-faint);
+}
+#intent-row {
+  display: flex; gap: 8px; align-items: center;
+}
+#intent-input {
+  flex: 1;
+  font-family: var(--mono); font-size: 13px; color: var(--ink);
+  background: rgba(0, 229, 255, 0.03);
+  border: 1px solid var(--line-2); border-radius: 10px;
+  padding: 10px 14px; outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+#intent-input:focus {
+  border-color: var(--neon);
+  box-shadow: 0 0 0 3px rgba(0,229,255,0.08), 0 0 18px rgba(0,229,255,0.06);
+}
+#intent-input::placeholder { color: var(--ink-faint); }
+#intent-btn {
+  font-family: var(--mono); font-size: 16px; font-weight: 700;
+  color: var(--neon); background: rgba(0,229,255,0.08);
+  border: 1px solid var(--line-2); border-radius: 10px;
+  padding: 10px 18px; cursor: pointer;
+  transition: background .2s, box-shadow .2s, border-color .2s;
+  line-height: 1;
+}
+#intent-btn:hover {
+  background: rgba(0,229,255,0.16);
+  border-color: var(--neon);
+  box-shadow: 0 0 18px var(--neon-glow2);
+}
+#intent-status {
+  font-family: var(--mono); font-size: 11px; color: var(--ink-faint);
+  min-height: 16px;
+  transition: color .3s;
+}
+#intent-status.ok  { color: var(--green); }
+#intent-status.err { color: var(--red); }
+#intent-status.cli { color: var(--amber); font-size: 10px; word-break: break-all; }
+
+/* ticker */
+#ticker-wrap {
+  padding: 14px 20px 16px;
+  display: flex; flex-direction: column; gap: 6px; overflow: hidden;
+}
+#ticker-label {
+  font-family: var(--mono); font-size: 10px; letter-spacing: 2px;
+  text-transform: uppercase; color: var(--ink-faint);
+  display: flex; align-items: center; gap: 8px;
+}
+#ticker-label::before {
+  content: "";
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--neon); box-shadow: 0 0 8px var(--neon-glow);
+  animation: blink 1.4s ease-in-out infinite;
+}
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: .25; }
+}
+#ticker {
+  display: flex; flex-direction: column; gap: 3px;
+  overflow: hidden; flex: 1;
+}
+.tick-row {
+  display: grid;
+  grid-template-columns: 54px 90px 1fr;
+  gap: 0 10px;
+  font-family: var(--mono); font-size: 11px; line-height: 1.4;
+  opacity: 0;
+  animation: tick-in .3s ease forwards;
+}
+@keyframes tick-in {
+  from { opacity: 0; transform: translateX(8px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.tick-ts    { color: var(--ink-faint); font-size: 10px; }
+.tick-organ { color: var(--neon); font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tick-event { color: var(--ink-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tick-detail { color: var(--ink-faint); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* toast */
+#toast {
+  position: fixed; bottom: 158px; left: 50%; transform: translateX(-50%);
+  z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: center;
+}
+.toast {
+  font-family: var(--mono); font-size: 12px; padding: 11px 18px; border-radius: 10px;
+  background: var(--bg-2); border: 1px solid var(--line-2); color: var(--ink);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5); animation: rise .3s ease;
+}
+.toast.ok  { border-color: rgba(70,232,176,0.4); }
+.toast.err { border-color: rgba(255,90,110,0.4); color: var(--red); }
+@keyframes rise { from { opacity: 0; transform: translateY(8px) translateX(-50%); } to { transform: translateY(0) translateX(-50%); } }
+
+/* ── control room wrapper (hidden behind /control route) ── */
+#control-room {
+  position: fixed; inset: 0; z-index: 100;
+  background: var(--bg);
+}
